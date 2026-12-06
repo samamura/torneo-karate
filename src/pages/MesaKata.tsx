@@ -4,12 +4,16 @@ import { Logo } from '../components/Comunes'
 import { nombreCompleto } from '../logic/categorias'
 import {
   calcular,
+  clasificados,
   competidorEnDesempate,
   confirmarHantei,
   confirmarNotas,
   confirmarNotasDesempate,
+  nombreRondaKata,
+  pasanEnRonda,
   presentado,
   puestos,
+  siguienteRonda,
   validarNotas,
 } from '../logic/kata'
 import { log, mutarCategoria, mutarKata, setPantalla } from '../logic/mesa'
@@ -47,6 +51,8 @@ export default function MesaKata({ torneo, cat, comps, tatami, siguiente, onSigu
   }
 
   const enDesempate = k.fase.startsWith('desempate')
+  const rr = nombreRondaKata(k) // «Ronda 1», «Final» o vacío si hay una sola ronda
+  const conRonda = (s: string) => (rr ? `${rr} · ${s}` : s)
   const idActual = enDesempate ? competidorEnDesempate(k) : k.orden[k.actual]
   const seg = k.segmentos[0]
   const idSiguiente = enDesempate
@@ -72,7 +78,7 @@ export default function MesaKata({ torneo, cat, comps, tatami, siguiente, onSigu
   if (k.fase === 'presenta' || k.fase === 'desempate_presenta') {
     return (
       <PantallaAnuncio
-        etiqueta={enDesempate ? 'Por desempate se presenta' : 'Se presenta'}
+        etiqueta={enDesempate ? 'Por desempate se presenta' : conRonda('Se presenta')}
         nombre={nombre(idActual)}
         siguiente={idSiguiente ? nombre(idSiguiente) : null}
         onContinuar={() => aplicar(presentado)}
@@ -83,8 +89,8 @@ export default function MesaKata({ torneo, cat, comps, tatami, siguiente, onSigu
 
   if (k.fase === 'puntuar' || k.fase === 'desempate_puntuar') {
     const progreso = enDesempate
-      ? `Desempate: competidor ${(k.rondaActual?.idx ?? 0) + 1} de ${seg?.miembros.length ?? 0} · ${cat.nombre}`
-      : `Competidor ${k.actual + 1} de ${k.orden.length} · ${cat.nombre}`
+      ? conRonda(`Desempate: competidor ${(k.rondaActual?.idx ?? 0) + 1} de ${seg?.miembros.length ?? 0} · ${cat.nombre}`)
+      : conRonda(`Competidor ${k.actual + 1} de ${k.orden.length} · ${cat.nombre}`)
     return (
       <div>
         {barra(enDesempate ? 'Ronda de desempate' : 'Competidor en turno', nombre(idActual), progreso)}
@@ -122,6 +128,23 @@ export default function MesaKata({ torneo, cat, comps, tatami, siguiente, onSigu
           }}
         />
         <div className="page">{deshacerBtn}</div>
+      </div>
+    )
+  }
+
+  if (k.fase === 'clasificados') {
+    const pasan = pasanEnRonda(k)!
+    const proxima = nombreRondaKata(k, (k.ronda ?? 0) + 1)
+    return (
+      <div>
+        {barra(`Clasificados a la ${proxima.toLowerCase()}`, cat.nombre, `${rr} terminada · pasan ${pasan}`)}
+        <Clasificados
+          k={k}
+          nombre={nombre}
+          proxima={proxima}
+          onEmpezar={() => aplicar(siguienteRonda, `${cat.nombre}: empieza la ${proxima.toLowerCase()} (${clasificados(k).map((r) => nombre(r.competidorId)).join(', ')})`)}
+          extra={deshacerBtn}
+        />
       </div>
     )
   }
@@ -344,6 +367,54 @@ function Hantei({ jueces, rojo, blanco, onVotos, onConfirmar }: {
         >
           Confirmar decisión
         </button>
+      </div>
+    </div>
+  )
+}
+
+/** Fin de una ronda previa: quiénes pasan, y botón (o Enter) para arrancar la siguiente. */
+function Clasificados({ k, nombre, proxima, onEmpezar, extra }: {
+  k: KataEstado
+  nombre: (id?: string) => string
+  proxima: string
+  onEmpezar: () => void
+  extra?: React.ReactNode
+}) {
+  const pasan = pasanEnRonda(k)!
+  const ir = useRef(onEmpezar)
+  useLayoutEffect(() => {
+    ir.current = onEmpezar
+  })
+  useEffect(() => {
+    const desde = Date.now() // un Enter de más al confirmar la última nota no salta esta pantalla
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && Date.now() - desde > 1200) {
+        e.preventDefault()
+        ir.current()
+      }
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
+  return (
+    <div className="page stack" style={{ maxWidth: 900 }}>
+      <table className="tbl">
+        <tbody>
+          {puestos(k.resultados).map(({ r, puesto }, i) => (
+            <tr key={r.competidorId} style={i < pasan ? undefined : { opacity: 0.45 }}>
+              <td style={{ width: 50 }} className={i < pasan ? 'gold' : 'muted'}>{puesto}.º</td>
+              <td style={{ fontWeight: i < pasan ? 700 : 400 }}>{nombre(r.competidorId)}</td>
+              <td className="muted" style={{ fontSize: 13 }}>{r.metodo !== 'Directo' ? r.metodo : ''}</td>
+              <td style={{ textAlign: 'right' }} className={i < pasan ? 'gold' : 'muted'}>{r.calc.final.toFixed(2)}</td>
+              <td style={{ width: 90 }}>{i < pasan ? <span className="pill pill-ok">Pasa</span> : ''}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="muted" style={{ fontSize: 13 }}>En la {proxima.toLowerCase()} los puntajes arrancan de cero y sale primero el peor clasificado.</div>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        {extra}
+        <button className="btn btn-gold" onClick={onEmpezar}>Empezar la {proxima.toLowerCase()} <kbd>Enter</kbd></button>
       </div>
     </div>
   )

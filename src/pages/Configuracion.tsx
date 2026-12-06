@@ -5,6 +5,7 @@ import { db, uid } from '../db'
 import { useCategorias, useCompetidores, useTorneo } from '../hooks'
 import { MODALIDADES, VARIABLES, combinaciones, nombreCompleto } from '../logic/categorias'
 import { descargarPlantilla, leerExcel } from '../logic/excel'
+import { bloquear, hashClave, marcarDesbloqueado } from '../logic/clave'
 import { minutosEstimados } from '../logic/resultados'
 import { prepararCategorias, problemasCompetidor, reasignarCompetidores, regenerarCategorias, repartirTatamis } from '../logic/torneo'
 import type { Categoria, Competidor, Jueces, Modalidad, Torneo, VariableClave } from '../types'
@@ -115,6 +116,54 @@ function Datos({ t, guardar }: { t: Torneo; guardar: (c: Partial<Torneo>) => voi
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         Los logos aparecen en el marcador de kumite (el del torneo, al centro), en la barra superior de kata y en el podio.
       </p>
+      <Contrasena t={t} guardar={guardar} />
+    </div>
+  )
+}
+
+function Contrasena({ t, guardar }: { t: Torneo; guardar: (c: Partial<Torneo>) => void }) {
+  const [nueva, setNueva] = useState('')
+  const [repetir, setRepetir] = useState('')
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string }>()
+  async function guardarClave() {
+    if (nueva.length < 4) return setMsg({ ok: false, texto: 'Usá al menos 4 caracteres.' })
+    if (nueva !== repetir) return setMsg({ ok: false, texto: 'Las dos contraseñas no coinciden.' })
+    const h = await hashClave(t.id, nueva)
+    marcarDesbloqueado(t.id, h) // quien la pone no tiene que escribirla de nuevo
+    guardar({ claveHash: h })
+    setNueva('')
+    setRepetir('')
+    setMsg({ ok: true, texto: 'Contraseña guardada.' })
+  }
+  return (
+    <div className="card stack">
+      <div className="between">
+        <div style={{ fontWeight: 700 }}>Contraseña del torneo</div>
+        <span className={`pill ${t.claveHash ? 'pill-ok' : 'pill-muted'}`}>{t.claveHash ? 'Activada' : 'Sin contraseña'}</span>
+      </div>
+      <div className="muted" style={{ fontSize: 13 }}>
+        Se pide al abrir el panel, la configuración y las mesas, en esta notebook y en las que importen el paquete. La pantalla del público no la pide.
+        Si se olvida no se puede recuperar: anotala.
+      </div>
+      <div className="row">
+        <input type="password" autoComplete="new-password" aria-label="Contraseña nueva" placeholder={t.claveHash ? 'Nueva contraseña' : 'Contraseña'} value={nueva} onChange={(e) => { setNueva(e.target.value); setMsg(undefined) }} />
+        <input type="password" autoComplete="new-password" aria-label="Repetir contraseña" placeholder="Repetir" value={repetir} onChange={(e) => { setRepetir(e.target.value); setMsg(undefined) }} onKeyDown={(e) => e.key === 'Enter' && void guardarClave()} />
+        <button className="btn btn-gold" onClick={guardarClave}>{t.claveHash ? 'Cambiar' : 'Guardar'}</button>
+        {t.claveHash && (
+          <button
+            className="btn"
+            onClick={() => {
+              if (!confirm('¿Quitar la contraseña? Cualquiera podrá abrir el panel y las mesas.')) return
+              bloquear(t.id)
+              guardar({ claveHash: undefined })
+              setMsg({ ok: true, texto: 'Contraseña quitada.' })
+            }}
+          >
+            Quitar
+          </button>
+        )}
+      </div>
+      {msg && <div className={msg.ok ? 'ok' : 'err'} style={{ fontSize: 13 }}>{msg.texto}</div>}
     </div>
   )
 }
@@ -213,7 +262,54 @@ function Reglamento({ t, guardar }: { t: Torneo; guardar: (c: Partial<Torneo>) =
         </div>
         <ReglaKata jueces={t.kataJueces} />
         <div className="muted" style={{ fontSize: 13 }}>Se puede cambiar por categoría en el paso 3.</div>
+        <RondasKata t={t} guardar={guardar} />
       </div>
+    </div>
+  )
+}
+
+const CORTES_POR_DEFECTO: Record<number, number[]> = { 1: [], 2: [4], 3: [8, 4] }
+
+function RondasKata({ t, guardar }: { t: Torneo; guardar: (c: Partial<Torneo>) => void }) {
+  const cortes = t.kataCortes ?? []
+  const rondas = cortes.length + 1
+  const setCorte = (i: number, v: number) => guardar({ kataCortes: cortes.map((c, j) => (j === i ? v : c)) })
+  return (
+    <div className="stack" style={{ gap: 8, borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+      <div>
+        <span className="lbl">Rondas</span>
+        <div className="row">
+          {[1, 2, 3].map((n) => (
+            <button key={n} className={`btn${rondas === n ? ' btn-sel' : ''}`} onClick={() => guardar({ kataCortes: CORTES_POR_DEFECTO[n] })}>
+              {n === 1 ? '1 ronda' : `${n} rondas`}
+            </button>
+          ))}
+        </div>
+      </div>
+      {cortes.map((c, i) => (
+        <label key={i} className="row" style={{ gap: 8 }}>
+          <span style={{ fontSize: 14 }}>Pasan a {i + 1 === cortes.length ? 'la final' : `la ronda ${i + 2}`}:</span>
+          <input
+            type="number"
+            min={2}
+            max={32}
+            style={{ width: 70 }}
+            value={c}
+            onChange={(e) => setCorte(i, Math.max(2, Math.min(32, parseInt(e.target.value) || 2)))}
+          />
+          <span className="muted" style={{ fontSize: 13 }}>los mejores</span>
+        </label>
+      ))}
+      {cortes.some((c, i) => i > 0 && c >= cortes[i - 1]) && (
+        <div className="warn" style={{ fontSize: 13 }}>⚠ Cada ronda tiene que dejar pasar menos que la anterior.</div>
+      )}
+      {cortes.length > 0 && (
+        <div className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>
+          Cada ronda arranca de cero y sale primero el peor clasificado. En las rondas previas solo se desempata si el empate queda en el corte; la final
+          desempata con las reglas de arriba. Si una categoría tiene menos competidores que los que pasan, esa ronda se saltea.
+          Si las llaves ya están generadas, usá «Volver a sortear» en el paso 5 para aplicar el cambio.
+        </div>
+      )}
     </div>
   )
 }

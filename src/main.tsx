@@ -11,16 +11,18 @@ import Configuracion from './pages/Configuracion'
 import Mesa from './pages/Mesa'
 import Publica from './pages/Publica'
 import Llaves from './pages/Llaves'
+import { ConClave } from './components/Clave'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Inicio />} />
-        <Route path="/t/:id" element={<Panel />} />
-        <Route path="/t/:id/config" element={<Configuracion />} />
-        <Route path="/t/:id/llaves" element={<Llaves />} />
-        <Route path="/t/:id/mesa/:tatami" element={<Mesa />} />
+        {/* La pantalla del público no pide contraseña: es solo lectura y va en el TV. */}
+        <Route path="/t/:id" element={<ConClave><Panel /></ConClave>} />
+        <Route path="/t/:id/config" element={<ConClave><Configuracion /></ConClave>} />
+        <Route path="/t/:id/llaves" element={<ConClave><Llaves /></ConClave>} />
+        <Route path="/t/:id/mesa/:tatami" element={<ConClave><Mesa /></ConClave>} />
         <Route path="/t/:id/pantalla/:tatami" element={<Publica />} />
         <Route path="*" element={<Inicio />} />
       </Routes>

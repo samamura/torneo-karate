@@ -19,6 +19,10 @@ export interface Torneo {
   kumiteDuracion: number // segundos
   kataJueces: Jueces
   separarClub: boolean
+  /** Kata con varias rondas: cuántos pasan al terminar cada ronda (sin contar la final). Vacío = una sola ronda. */
+  kataCortes?: number[]
+  /** SHA-256 de la contraseña para abrir el torneo (panel, configuración y mesas). */
+  claveHash?: string
   variables: Record<VariableClave, VariableConfig>
   creado: number
 }
@@ -132,13 +136,24 @@ export interface SegmentoEmpate {
   offset: number // posición absoluta (0 = primer puesto)
 }
 
+export interface RondaKataCerrada {
+  resultados: ResultadoKata[]
+  pasan: number
+}
+
 export interface KataEstado {
-  fase: 'presenta' | 'puntuar' | 'desempate_presenta' | 'desempate_puntuar' | 'hantei' | 'podio'
+  fase: 'presenta' | 'puntuar' | 'desempate_presenta' | 'desempate_puntuar' | 'hantei' | 'clasificados' | 'podio'
   orden: string[] // orden de salida
   actual: number // índice en orden (fase puntuar)
   resultados: ResultadoKata[]
   segmentos: SegmentoEmpate[] // pendientes; el primero es el activo
   rondaActual?: { idx: number; notas: Record<string, number[]> }
+  /** Varias rondas: índice de la ronda en curso (0 = primera). */
+  ronda?: number
+  /** Cuántos pasan al terminar cada ronda que no es la final. */
+  cortes?: number[]
+  /** Rondas ya jugadas, con sus resultados. */
+  anteriores?: RondaKataCerrada[]
 }
 
 /* ───────────── Pantalla pública y registro ───────────── */

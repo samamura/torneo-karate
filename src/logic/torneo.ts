@@ -73,8 +73,7 @@ export async function competidoresDe(categoriaId: string) {
 export async function prepararCategorias(t: Torneo, rehacer = false) {
   const cats = await db.categorias.where('torneoId').equals(t.id).toArray()
   for (const c of cats) {
-    if (c.estado !== 'pendiente' && !rehacer) continue
-    if (c.estado === 'terminada') continue
+    if (c.estado !== 'pendiente') continue // nunca se toca una categoría que ya empezó
     const comps = await competidoresDe(c.id)
     const cambios: Partial<Categoria> = {}
     if (comps.length < 1) {
@@ -86,7 +85,7 @@ export async function prepararCategorias(t: Torneo, rehacer = false) {
     } else {
       if (c.kata && !rehacer) continue
       const orden = comps.map((x) => x.id).sort(() => Math.random() - 0.5)
-      cambios.kata = iniciarKata(orden)
+      cambios.kata = iniciarKata(orden, t.kataCortes ?? [])
     }
     await db.categorias.update(c.id, { ...cambios, estado: 'pendiente', actualizado: Date.now() })
   }

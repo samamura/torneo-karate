@@ -7,7 +7,7 @@ import { db } from '../db'
 import { useMapaCompetidores, useTorneo } from '../hooks'
 import { nombreCompleto } from '../logic/categorias'
 import { combateActual, podioKumite } from '../logic/kumite'
-import { competidorEnDesempate, puestos } from '../logic/kata'
+import { clasificados, competidorEnDesempate, nombreRondaKata, puestos } from '../logic/kata'
 
 /** Pantalla del público: se abre en una segunda ventana (TV o proyector) y se actualiza sola. */
 export default function Publica() {
@@ -65,12 +65,13 @@ export default function Publica() {
   const enDesempate = k.fase.startsWith('desempate')
   const idActual = enDesempate ? competidorEnDesempate(k) : k.orden[k.actual]
   const seg = k.segmentos[0]
+  const rr = nombreRondaKata(k)
 
   if (k.fase === 'presenta' || k.fase === 'desempate_presenta') {
     const sig = enDesempate ? (seg && k.rondaActual ? seg.miembros[k.rondaActual.idx + 1] : undefined) : k.orden[k.actual + 1]
     return (
       <div className="publica" style={{ justifyContent: 'center' }}>
-        <Anuncio etiqueta={enDesempate ? 'Por desempate se presenta' : 'Se presenta'} nombre={nombre(idActual)} siguiente={sig ? nombre(sig) : null} />
+        <Anuncio etiqueta={enDesempate ? 'Por desempate se presenta' : rr ? `${rr} · Se presenta` : 'Se presenta'} nombre={nombre(idActual)} siguiente={sig ? nombre(sig) : null} />
       </div>
     )
   }
@@ -78,7 +79,7 @@ export default function Publica() {
     const prev = pantalla.kataPreview?.competidorId === idActual ? pantalla.kataPreview : undefined
     return (
       <div className="publica">
-        {barra(enDesempate ? 'Ronda de desempate' : 'Competidor en turno', nombre(idActual))}
+        {barra(enDesempate ? 'Ronda de desempate' : rr ? `${rr} · Competidor en turno` : 'Competidor en turno', nombre(idActual))}
         <div className="page" style={{ maxWidth: 1400, width: '100%', paddingTop: '5vh' }}>
           {prev ? (
             <NotasPublicas notas={prev.notas} calc={prev.calc} titulo={enDesempate ? 'Puntaje desempate' : 'Puntaje final'} />
@@ -109,6 +110,22 @@ export default function Publica() {
             <div className="bb" style={{ fontSize: '8vh', color: '#eee' }}>{nombre(seg.miembros[1])}</div>
             <div className="bb" style={{ fontSize: '14vh', color: '#eee' }}>{b}</div>
           </div>
+        </div>
+      </div>
+    )
+  }
+  if (k.fase === 'clasificados') {
+    const proxima = nombreRondaKata(k, (k.ronda ?? 0) + 1).toLowerCase()
+    return (
+      <div className="publica">
+        {barra(`Clasificados a la ${proxima}`, cat.nombre)}
+        <div className="page stack" style={{ maxWidth: 1100, width: '100%', paddingTop: '4vh', gap: '1.5vh' }}>
+          {clasificados(k).map((r, i) => (
+            <div key={r.competidorId} className="card between" style={{ padding: '1.6vh 2vw' }}>
+              <span className="bb" style={{ fontSize: '5vh' }}><span className="gold">{i + 1}.</span> {nombre(r.competidorId)}</span>
+              <span className="bb gold" style={{ fontSize: '5vh' }}>{r.calc.final.toFixed(2)}</span>
+            </div>
+          ))}
         </div>
       </div>
     )

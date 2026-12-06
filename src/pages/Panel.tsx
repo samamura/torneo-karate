@@ -6,7 +6,7 @@ import { db } from '../db'
 import { useCategorias, useCompetidores, useTorneo } from '../hooks'
 import { nombreCompleto } from '../logic/categorias'
 import { exportarHojas } from '../logic/excel'
-import { puestos } from '../logic/kata'
+import { clasificacionGeneral, nombreRondaKata, puestos, rondasTotales } from '../logic/kata'
 import { combateActual, nombreRonda } from '../logic/kumite'
 import { log, mutarCategoria } from '../logic/mesa'
 import { avance, medallero, minutosEstimados, podioCategoria } from '../logic/resultados'
@@ -211,7 +211,9 @@ function TarjetaTatami({ n, torneo, cats, nombre, importado, asignando, onAsigna
     ahora = c ? `${nombreRonda(actual.llave, c.ronda)}: ${nombre(c.shiro)} vs ${nombre(c.aka)}` : 'Llave terminada'
   } else if (actual?.kata) {
     const k = actual.kata
-    ahora = k.fase === 'hantei' ? 'Hantei en curso' : k.fase.startsWith('desempate') ? 'Ronda de desempate' : k.fase === 'podio' ? 'Terminada' : `En turno: ${nombre(k.orden[k.actual])}`
+    const rr = nombreRondaKata(k)
+    ahora = (rr && k.fase !== 'podio' ? `${rr} · ` : '') +
+      (k.fase === 'hantei' ? 'Hantei en curso' : k.fase.startsWith('desempate') ? 'Ronda de desempate' : k.fase === 'clasificados' ? 'Clasificados listos para la ronda siguiente' : k.fase === 'podio' ? 'Terminada' : `En turno: ${nombre(k.orden[k.actual])}`)
   }
   const terminadas = cats.filter((c) => c.estado === 'terminada').length
   return (
@@ -289,13 +291,14 @@ function DetalleCategoria({ cat, torneo, nombre }: { cat: Categoria; torneo: Tor
       {cat.kata && (
         <table className="tbl" style={{ marginTop: 8 }}>
           <thead>
-            <tr><th>Puesto</th><th>Competidor</th><th>Notas</th><th>Desempate</th><th style={{ textAlign: 'right' }}>Total</th></tr>
+            <tr><th>Puesto</th><th>Competidor</th>{rondasTotales(cat.kata) > 1 && <th>Llegó a</th>}<th>Notas</th><th>Desempate</th><th style={{ textAlign: 'right' }}>Total</th></tr>
           </thead>
           <tbody>
-            {puestos(cat.kata.resultados).map(({ r, puesto }) => (
+            {clasificacionGeneral(cat.kata).map(({ r, puesto, ronda }) => (
               <tr key={r.competidorId}>
                 <td>{puesto}.º</td>
                 <td>{nombre(r.competidorId)}</td>
+                {rondasTotales(cat.kata!) > 1 && <td className="muted">{nombreRondaKata(cat.kata!, ronda)}</td>}
                 <td className="muted">{r.notas.join(' / ')}</td>
                 <td className="muted" style={{ fontSize: 13 }}>
                   {r.metodo === 'Directo' ? '—' : r.metodo}
@@ -306,7 +309,7 @@ function DetalleCategoria({ cat, torneo, nombre }: { cat: Categoria; torneo: Tor
               </tr>
             ))}
             {cat.kata.orden.filter((cid) => !cat.kata!.resultados.some((r) => r.competidorId === cid)).map((cid) => (
-              <tr key={cid}><td className="muted">—</td><td>{nombre(cid)}</td><td className="muted" colSpan={3}>Pendiente</td></tr>
+              <tr key={cid}><td className="muted">—</td><td>{nombre(cid)}</td><td className="muted" colSpan={rondasTotales(cat.kata!) > 1 ? 4 : 3}>Pendiente</td></tr>
             ))}
           </tbody>
         </table>
@@ -325,12 +328,16 @@ function exportarResultados(t: Torneo, cats: Categoria[], comps: Competidor[]) {
       res.push([c.nombre, p.puesto, nombreCompleto(comp), comp?.club ?? '', r ? r.calc.final.toFixed(2) + (r.metodo !== 'Directo' ? ` (${r.metodo})` : '') : ''])
     }
   }
-  const kata: (string | number)[][] = [['Categoría', 'Puesto', 'Competidor', 'Dojo', 'Notas', 'Total', 'Método', 'Rondas extra']]
+  const kata: (string | number)[][] = [['Categoría', 'Ronda', 'Puesto', 'Competidor', 'Dojo', 'Notas', 'Total', 'Método', 'Rondas extra']]
   for (const c of cats.filter((x) => x.kata)) {
-    for (const { r, puesto } of puestos(c.kata!.resultados)) {
-      const comp = porId.get(r.competidorId)
-      kata.push([c.nombre, puesto, nombreCompleto(comp), comp?.club ?? '', r.notas.join(' / '), r.calc.final, r.metodo, r.rondasExtra.map((n) => n.join('/')).join(' · ')])
-    }
+    const k = c.kata!
+    const rondas = [...(k.anteriores ?? []).map((a) => a.resultados), k.resultados]
+    rondas.forEach((resultados, i) => {
+      for (const { r, puesto } of puestos(resultados)) {
+        const comp = porId.get(r.competidorId)
+        kata.push([c.nombre, nombreRondaKata(k, i) || 'Única', puesto, nombreCompleto(comp), comp?.club ?? '', r.notas.join(' / '), r.calc.final, r.metodo, r.rondasExtra.map((n) => n.join('/')).join(' · ')])
+      }
+    })
   }
   const kum: (string | number)[][] = [['Categoría', 'Ronda', 'Shiro', 'Aka', 'Puntos shiro', 'Puntos aka', 'Ganador', 'Método']]
   for (const c of cats.filter((x) => x.llave)) {

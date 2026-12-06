@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   calcular,
+  clasificacionGeneral,
+  clasificados,
   confirmarHantei,
+  cortesValidos,
+  nombreRondaKata,
+  siguienteRonda,
   confirmarNotas,
   confirmarNotasDesempate,
   competidorEnDesempate,
@@ -12,8 +17,8 @@ import {
 } from './kata'
 import type { Jueces, KataEstado } from '../types'
 
-function correr(orden: string[], notas: number[][], jueces: Jueces): KataEstado {
-  let e = iniciarKata(orden)
+function correr(orden: string[], notas: number[][], jueces: Jueces, inicio?: KataEstado): KataEstado {
+  let e = inicio ?? iniciarKata(orden)
   for (const n of notas) {
     e = presentado(e)
     e = confirmarNotas(e, n, jueces)
@@ -149,5 +154,54 @@ describe('ronda extra y hantei', () => {
     let e = correr(['a', 'b'], iguales.slice(0, 2), 3)
     e = desempate(e, { a: [8, 8, 8], b: [8, 8, 8] }, 3)
     expect(() => confirmarHantei(e, 1, 1)).toThrow()
+  })
+})
+
+describe('varias rondas', () => {
+  const n = (v: number): number[] => [v, v, v, v, v]
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f']
+
+  it('los cortes que no achican el grupo se ignoran', () => {
+    expect(cortesValidos(6, [8, 4])).toEqual([4])
+    expect(cortesValidos(10, [8, 4])).toEqual([8, 4])
+    expect(cortesValidos(3, [8])).toEqual([])
+  })
+
+  it('pasan los mejores, la ronda siguiente arranca de cero y sale primero el peor clasificado', () => {
+    let e = correr(ids, [n(6), n(7), n(8), n(9), n(5), n(4)], 5, iniciarKata(ids, [3]))
+    expect(e.fase).toBe('clasificados')
+    expect(nombreRondaKata(e)).toBe('Ronda 1')
+    expect(clasificados(e).map((r) => r.competidorId)).toEqual(['d', 'c', 'b'])
+    e = siguienteRonda(e)
+    expect(nombreRondaKata(e)).toBe('Final')
+    expect(e.orden).toEqual(['b', 'c', 'd'])
+    expect(e.resultados).toEqual([])
+    e = correr(e.orden, [n(9), n(7), n(8)], 5, e)
+    expect(e.fase).toBe('podio')
+    const g = clasificacionGeneral(e)
+    expect(g.map((x) => x.r.competidorId)).toEqual(['b', 'd', 'c', 'a', 'e', 'f'])
+    expect(g.map((x) => x.puesto)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it('solo se desempata el empate que cruza el corte, aunque sean 5 jueces', () => {
+    // c y d empatan en el corte (puestos 2 y 3, pasan 2); e y f empatan abajo y no se desempatan
+    let e = correr(ids, [n(9), n(5), n(8), n(8), n(4), n(4)], 5, iniciarKata(ids, [2]))
+    expect(e.segmentos.map((s) => s.miembros)).toEqual([['c', 'd']])
+    e = desempate(e, { c: n(7), d: n(7) }, 5) // siguen empatados: hantei
+    expect(e.fase).toBe('hantei')
+    e = confirmarHantei(e, 1, 4)
+    expect(e.fase).toBe('clasificados')
+    expect(clasificados(e).map((r) => r.competidorId)).toEqual(['a', 'd'])
+  })
+
+  it('sin empate en el corte no hay desempate aunque haya empates arriba', () => {
+    const e = correr(ids, [n(9), n(9), n(8), n(5), n(4), n(4)], 5, iniciarKata(ids, [3]))
+    expect(e.fase).toBe('clasificados')
+  })
+
+  it('con una sola ronda funciona como siempre', () => {
+    const e = correr(['a', 'b', 'c'], [n(8), n(9), n(7)], 5, iniciarKata(['a', 'b', 'c'], [8]))
+    expect(e.fase).toBe('podio')
+    expect(nombreRondaKata(e)).toBe('')
   })
 })

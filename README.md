@@ -27,6 +27,8 @@ Desde el navegador (Chrome o Edge), con la versión de `npm run preview` o publi
 - **Kata 3 jueces**: se descarta la nota más alta. Desempate solo si afecta al podio. Criterio: total, nota válida más baja.
 - **Kata 5 jueces**: se descartan la más alta y la más baja. Desempate en todos los puestos. Criterio: total, válida más baja, válida más alta.
 - Si sigue el empate: ronda extra; con 3 o más empatados, otra ronda; con 2, hantei (rojo / blanco).
+- **Kata con varias rondas** (opcional, paso 2): 1, 2 o 3 rondas y cuántos pasan a la siguiente. Cada ronda arranca de cero y sale primero el peor clasificado. En las rondas previas solo se desempata el empate que queda partido por el corte; la final usa las reglas de arriba. Si una categoría tiene menos competidores que los que pasan, esa ronda se saltea.
+- **Contraseña** (opcional, paso 1): como en las herramientas anteriores, se pide al abrir el panel, la configuración y las mesas. La elige el organizador, se guarda solo su hash y viaja con el paquete para mesas. La pantalla del público no la pide. Si se olvida no se recupera.
 
 ## Código
 
@@ -37,4 +39,4 @@ Desde el navegador (Chrome o Edge), con la versión de `npm run preview` o publi
 ## Pendiente (etapa 2)
 
 - Sincronización con la nube (por ejemplo Supabase) para ver todos los tatamis en vivo sin pasar archivos.
-- Repechaje en kumite, varias rondas en kata, pesaje integrado.
+- Repechaje en kumite (no estaba en las herramientas anteriores).

@@ -164,3 +164,7 @@ table.tbl td { padding: 6px 8px; border-bottom: 1px solid #1c1c2a; }
   .no-print { display: none !important; }
   .card { border-color: #999; background: #fff; }
 }
+
+/* Contraseña */
+.clave-fondo { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.clave-caja { width: 100%; max-width: 420px; padding: 28px; border-color: var(--gold); }

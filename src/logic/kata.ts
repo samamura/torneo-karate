@@ -11,6 +11,11 @@
  * luego final + válida más baja + válida más alta.
  * Si sigue el empate: ronda extra con los empatados. Tras la ronda, si quedan
  * 2 empatados va a hantei; si quedan 3 o más, otra ronda extra.
+ *
+ * Varias rondas (opcional): en cada ronda que no es la final pasan los mejores N.
+ * Solo se desempata el grupo que queda partido por el corte. La ronda siguiente
+ * arranca de cero (no se arrastran puntajes) y sale primero el peor clasificado.
+ * La final usa las reglas de desempate de siempre.
  */
 import type { Calculo, Jueces, KataEstado, ResultadoKata, SegmentoEmpate } from '../types'
 
@@ -71,17 +76,26 @@ export function ranking(resultados: ResultadoKata[]): ResultadoKata[] {
   return [...resultados].sort(compararResultados)
 }
 
-/** Grupos empatados que corresponde desempatar según la cantidad de jueces. */
-export function gruposEmpatados(ordenados: ResultadoKata[], jueces: Jueces): { inicio: number; miembros: ResultadoKata[] }[] {
+function todosLosEmpates(ordenados: ResultadoKata[]): { inicio: number; miembros: ResultadoKata[] }[] {
   const grupos: { inicio: number; miembros: ResultadoKata[] }[] = []
   let i = 0
   while (i < ordenados.length) {
     let j = i + 1
     while (j < ordenados.length && empatados(ordenados[i], ordenados[j])) j++
-    if (j - i > 1 && (jueces === 5 || i < 3)) grupos.push({ inicio: i, miembros: ordenados.slice(i, j) })
+    if (j - i > 1) grupos.push({ inicio: i, miembros: ordenados.slice(i, j) })
     i = j
   }
   return grupos
+}
+
+/** Grupos empatados que corresponde desempatar según la cantidad de jueces. */
+export function gruposEmpatados(ordenados: ResultadoKata[], jueces: Jueces): { inicio: number; miembros: ResultadoKata[] }[] {
+  return todosLosEmpates(ordenados).filter((g) => jueces === 5 || g.inicio < 3)
+}
+
+/** En una ronda con corte, solo el grupo que queda partido por el corte. */
+export function empatesEnCorte(ordenados: ResultadoKata[], pasan: number): { inicio: number; miembros: ResultadoKata[] }[] {
+  return todosLosEmpates(ordenados).filter((g) => g.inicio < pasan && g.inicio + g.miembros.length > pasan)
 }
 
 /** Puesto de cada resultado (los empates sin resolver comparten puesto). */
@@ -97,8 +111,79 @@ export function puestos(resultados: ResultadoKata[]): { r: ResultadoKata; puesto
 
 /* ───────────── Máquina de estados de la competencia ───────────── */
 
-export function iniciarKata(orden: string[]): KataEstado {
-  return { fase: 'presenta', orden, actual: 0, resultados: [], segmentos: [] }
+/** Deja solo los cortes que achican el grupo (si hay 6 competidores, «pasan 8» no tiene sentido). */
+export function cortesValidos(cantidad: number, cortes: number[]): number[] {
+  const out: number[] = []
+  let quedan = cantidad
+  for (const c of cortes) {
+    if (c >= 2 && c < quedan) {
+      out.push(c)
+      quedan = c
+    }
+  }
+  return out
+}
+
+export function iniciarKata(orden: string[], cortes: number[] = []): KataEstado {
+  return { fase: 'presenta', orden, actual: 0, resultados: [], segmentos: [], ronda: 0, cortes: cortesValidos(orden.length, cortes), anteriores: [] }
+}
+
+export function rondasTotales(e: KataEstado): number {
+  return (e.cortes?.length ?? 0) + 1
+}
+
+export function esFinal(e: KataEstado): boolean {
+  return (e.ronda ?? 0) >= (e.cortes?.length ?? 0)
+}
+
+/** «Ronda 1», «Ronda 2», «Final»; vacío si la categoría tiene una sola ronda. */
+export function nombreRondaKata(e: KataEstado, ronda = e.ronda ?? 0): string {
+  const total = rondasTotales(e)
+  if (total === 1) return ''
+  return ronda >= total - 1 ? 'Final' : `Ronda ${ronda + 1}`
+}
+
+/** Cuántos pasan al terminar la ronda en curso (undefined en la final). */
+export function pasanEnRonda(e: KataEstado): number | undefined {
+  return esFinal(e) ? undefined : e.cortes![e.ronda ?? 0]
+}
+
+/** Clasificados de la ronda en curso, del mejor al peor. */
+export function clasificados(e: KataEstado): ResultadoKata[] {
+  const pasan = pasanEnRonda(e)
+  return pasan === undefined ? [] : ranking(e.resultados).slice(0, pasan)
+}
+
+/** Arranca la ronda siguiente con los clasificados; sale primero el peor clasificado. */
+export function siguienteRonda(e: KataEstado): KataEstado {
+  if (e.fase !== 'clasificados') throw new Error('La ronda todavía no terminó.')
+  const pasan = pasanEnRonda(e)!
+  const orden = clasificados(e).map((r) => r.competidorId).reverse()
+  return {
+    ...e,
+    fase: 'presenta',
+    orden,
+    actual: 0,
+    resultados: [],
+    segmentos: [],
+    rondaActual: undefined,
+    ronda: (e.ronda ?? 0) + 1,
+    anteriores: [...(e.anteriores ?? []), { resultados: e.resultados, pasan }],
+  }
+}
+
+/**
+ * Clasificación general: los de la final por su puesto en la final y, debajo,
+ * los eliminados en cada ronda (de la última a la primera) por su puesto en esa ronda.
+ */
+export function clasificacionGeneral(e: KataEstado): { r: ResultadoKata; puesto: number; ronda: number }[] {
+  const out = puestos(e.resultados).map((p) => ({ ...p, ronda: e.ronda ?? 0 }))
+  const anteriores = e.anteriores ?? []
+  for (let i = anteriores.length - 1; i >= 0; i--) {
+    const ya = new Set(out.map((x) => x.r.competidorId))
+    for (const p of puestos(anteriores[i].resultados)) if (!ya.has(p.r.competidorId)) out.push({ ...p, ronda: i })
+  }
+  return out
 }
 
 /** Pasa de la pantalla "Se presenta" a la carga de notas. */
@@ -123,7 +208,9 @@ export function confirmarNotas(e: KataEstado, notas: number[], jueces: Jueces): 
 }
 
 function finalizarRondaPrincipal(e: KataEstado, jueces: Jueces): KataEstado {
-  const grupos = gruposEmpatados(ranking(e.resultados), jueces)
+  const pasan = pasanEnRonda(e)
+  const ord = ranking(e.resultados)
+  const grupos = pasan === undefined ? gruposEmpatados(ord, jueces) : empatesEnCorte(ord, pasan)
   const segmentos: SegmentoEmpate[] = grupos.map((g) => ({
     tipo: 'ronda',
     miembros: g.miembros.map((m) => m.competidorId),
@@ -134,7 +221,7 @@ function finalizarRondaPrincipal(e: KataEstado, jueces: Jueces): KataEstado {
 
 function avanzar(e: KataEstado): KataEstado {
   const seg = e.segmentos[0]
-  if (!seg) return { ...e, fase: 'podio', rondaActual: undefined }
+  if (!seg) return { ...e, fase: esFinal(e) ? 'podio' : 'clasificados', rondaActual: undefined }
   if (seg.tipo === 'hantei') return { ...e, fase: 'hantei', rondaActual: undefined }
   return { ...e, fase: 'desempate_presenta', rondaActual: { idx: 0, notas: {} } }
 }
