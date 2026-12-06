@@ -1,0 +1,166 @@
+/* Estética de las herramientas actuales: tema oscuro con dorado (kata, pantallas comunes)
+   y negro / gris / rojo para el marcador de kumite. Tipografías incluidas en la app. */
+:root {
+  --gold: #d4af37;
+  --gold-light: #f5d76e;
+  --gold-dark: #a07d1c;
+  --red: #c0392b;
+  --red-light: #e74c3c;
+  --blue: #1a6fa8;
+  --bg-dark: #08080e;
+  --bg-card: #10101a;
+  --bg-panel: #181824;
+  --bg-input: #0d0d16;
+  --border: #252535;
+  --text: #e8e8f0;
+  --text-muted: #7070a0;
+  --green: #27ae60;
+  --green-light: #2ecc71;
+  --amber: #fbbf24;
+  --shiro: #f4f4f4;
+  --aka: #cc0000;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; min-height: 100%; }
+body {
+  font-family: 'Rajdhani', system-ui, sans-serif;
+  font-weight: 500;
+  background: var(--bg-dark);
+  color: var(--text);
+  font-size: 16px;
+}
+.bb { font-family: 'Bebas Neue', 'Rajdhani', sans-serif; letter-spacing: 0.06em; font-weight: 400; }
+.muted { color: var(--text-muted); }
+.gold { color: var(--gold-light); }
+.ok { color: var(--green-light); }
+.warn { color: var(--amber); }
+.err { color: var(--red-light); }
+.lbl { display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+a { color: var(--gold-light); }
+
+/* Botones */
+.btn {
+  font-family: 'Rajdhani', sans-serif; font-weight: 700; letter-spacing: 0.06em; font-size: 14px;
+  background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+  padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
+}
+.btn:hover { border-color: var(--gold-dark); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-gold { background: var(--gold); color: #0a0a0f; border-color: var(--gold); }
+.btn-gold:hover { background: var(--gold-light); }
+.btn-red { background: var(--aka); color: #fff; border-color: #ff4444; }
+.btn-sel { border-color: var(--gold); color: var(--gold-light); background: rgba(212, 175, 55, 0.08); }
+.btn-sm { padding: 3px 9px; font-size: 13px; }
+kbd { font-family: ui-monospace, monospace; font-size: 11px; border: 1px solid #555; border-radius: 4px; padding: 0 4px; opacity: 0.8; }
+
+/* Formularios */
+input, select, textarea {
+  font-family: 'Rajdhani', sans-serif; font-size: 15px; font-weight: 500;
+  background: var(--bg-input); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px;
+}
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+input.full, select.full { width: 100%; }
+
+/* Contenedores */
+.page { max-width: 1180px; margin: 0 auto; padding: 16px 20px 40px; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 9px; border: 1px solid var(--border); border-radius: 12px; margin: 2px; }
+.pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 9px; border-radius: 10px; }
+.pill-ok { background: rgba(39, 174, 96, 0.15); color: var(--green-light); }
+.pill-warn { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+.pill-muted { background: rgba(112, 112, 160, 0.15); color: var(--text-muted); }
+.bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+.bar > i { display: block; height: 100%; background: var(--gold); }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.tbl th { text-align: left; font-size: 11px; letter-spacing: 0.14em; color: var(--text-muted); text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+table.tbl td { padding: 6px 8px; border-bottom: 1px solid #1c1c2a; }
+
+/* Barra superior con logos */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 20px; background: var(--bg-card); border-bottom: 1px solid var(--gold-dark); }
+.topbar-title { text-align: center; flex: 1; min-width: 0; }
+.logo { width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--gold-dark); background: #000; object-fit: cover; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: var(--gold-dark); font-size: 11px; }
+
+/* Pasos del asistente */
+.steps { display: flex; }
+.step { flex: 1; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; padding: 10px 4px; color: var(--text-muted); border-bottom: 2px solid var(--border); cursor: pointer; background: none; border-top: 0; border-left: 0; border-right: 0; font-family: inherit; }
+.step.activo { color: var(--gold-light); border-bottom-color: var(--gold); }
+
+/* ───────── Marcador de kumite (estética de Kumite.html) ───────── */
+.kumite { position: relative; display: flex; background: #111; user-select: none; overflow: hidden; }
+.kumite.espejo { flex-direction: row-reverse; }
+.kpanel { flex: 1; display: flex; flex-direction: column; padding: 16px 22px 150px; min-width: 0; }
+.kpanel.shiro { background: var(--shiro); color: #111; }
+.kpanel.aka { background: var(--aka); color: #fff; }
+.kdiv { width: 5px; background: #111; flex-shrink: 0; z-index: 2; box-shadow: 0 0 20px rgba(0, 0, 0, 0.7); }
+.knombre { font-family: 'Bebas Neue', sans-serif; font-size: clamp(28px, 4.6vw, 74px); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kclub { font-size: clamp(12px, 1.3vw, 18px); font-weight: 700; letter-spacing: 0.1em; opacity: 0.7; text-transform: uppercase; }
+.kpanel.aka .knombre, .kpanel.aka .kclub { text-align: right; }
+.kpens { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.kpanel.aka .kpens { align-items: flex-end; }
+.kpen { display: flex; align-items: center; gap: 7px; }
+.kpanel.aka .kpen { flex-direction: row-reverse; }
+.kpen-lbl { font-family: 'Bebas Neue', sans-serif; font-size: clamp(11px, 1.2vw, 16px); letter-spacing: 0.14em; min-width: 54px; }
+.kpanel.shiro .kpen-lbl { text-align: right; }
+.pbox { width: clamp(20px, 2.2vw, 32px); height: clamp(20px, 2.2vw, 32px); border-radius: 3px; border: 2.5px solid currentColor; background: transparent; padding: 0; cursor: pointer; color: inherit; }
+.pbox.on { background: currentColor; }
+.kscore { flex: 1; display: flex; align-items: center; justify-content: center; font-family: 'Bebas Neue', sans-serif; font-size: clamp(140px, 26vw, 420px); line-height: 0.88; cursor: pointer; transition: transform 0.15s, color 0.15s; }
+.kscore.mas { color: #4ade80 !important; transform: scale(1.1); }
+.kscore.menos { color: #ef4444 !important; transform: scale(0.92); }
+.klogo { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: clamp(110px, 15vw, 260px); height: clamp(110px, 15vw, 260px); border-radius: 50%; object-fit: cover; z-index: 3; pointer-events: none; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7); background: #000; }
+.kreloj { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: #111; border-radius: 16px; padding: 4px 36px 6px; z-index: 4; box-shadow: 0 6px 36px rgba(0, 0, 0, 0.75); font-family: 'Bebas Neue', sans-serif; font-size: clamp(64px, 9vw, 136px); letter-spacing: 0.06em; color: #fff; line-height: 1.1; }
+.kreloj.fin { color: var(--amber); animation: parpadeo 0.5s step-start infinite; }
+.kreloj.corriendo { color: #fff; }
+@keyframes parpadeo { 50% { opacity: 0.1; } }
+.kganador { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 5; pointer-events: none; }
+.kganador span { background: rgba(0, 0, 0, 0.82); color: var(--gold-light); font-family: 'Bebas Neue', sans-serif; font-size: clamp(36px, 6vw, 96px); padding: 10px 40px; border-radius: 16px; border: 2px solid var(--gold); }
+
+/* Franja de controles de la mesa */
+.mesa-ctrl { background: #111; border-top: 1px solid #333; padding: 10px 14px; color: #ddd; }
+.mbtn { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.1em; font-size: 18px; background: #222; color: #fff; border: 1px solid #444; border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+.mbtn:hover { border-color: #888; }
+.mbtn.rojo { background: var(--aka); border-color: #ff4444; }
+.mbtn.verde { background: #16a34a; border-color: #22c55e; }
+
+/* ───────── Kata ───────── */
+.anuncio { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; padding: 4vh 4vw; }
+.anuncio-lbl { font-family: 'Bebas Neue', sans-serif; font-size: 5vh; letter-spacing: 0.3em; color: var(--text-muted); animation: entra 0.6s ease both; }
+.anuncio-nombre { font-family: 'Bebas Neue', sans-serif; font-size: 18vh; letter-spacing: 0.04em; color: var(--gold-light); line-height: 1; text-shadow: 0 0 60px rgba(212, 175, 55, 0.5); animation: crece 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s both; word-break: break-word; }
+.anuncio-linea { width: 120px; height: 3px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.anuncio-sig { font-size: 4vh; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); text-transform: uppercase; animation: entra 0.5s ease 0.8s both; }
+@keyframes entra { from { opacity: 0; transform: translateY(-20px); } }
+@keyframes crece { from { opacity: 0; transform: scale(0.85); } }
+.jueces { display: grid; gap: 1.5vw; }
+.juez label { display: block; text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 0.15em; color: var(--text-muted); margin-bottom: 6px; }
+.juez input { width: 100%; text-align: center; font-family: 'Bebas Neue', sans-serif; font-size: 9vh; padding: 2vh 0; }
+.juez input.xmax { border-color: var(--red-light); color: var(--text-muted); text-decoration: line-through; }
+.juez input.xmin { border-color: var(--blue); color: var(--text-muted); text-decoration: line-through; }
+.resultado { text-align: center; }
+.resultado .valor { font-family: 'Bebas Neue', sans-serif; font-size: 12vh; color: var(--gold-light); line-height: 1; }
+.voto { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.08em; font-size: 22px; width: 100%; height: 110px; background: var(--bg-input); color: var(--text-muted); border: 2px solid var(--border); border-radius: 8px; cursor: pointer; }
+.voto.rojo { background: #7b1a1a; border-color: var(--red); color: var(--red-light); }
+.voto.blanco { background: #3a3a3a; border-color: #ccc; color: #eee; }
+
+/* Podio */
+.podio { display: flex; align-items: flex-end; justify-content: center; gap: 2vw; margin: 3vh 0; }
+.podio-slot { display: flex; flex-direction: column; align-items: center; width: min(21vw, 280px); }
+.podio-ap { font-family: 'Bebas Neue', sans-serif; font-size: 4.5vh; color: var(--text); text-align: center; line-height: 1; }
+.podio-nom { font-size: 2vh; color: var(--text-muted); letter-spacing: 0.06em; text-align: center; }
+.podio-pts { font-family: 'Bebas Neue', sans-serif; font-size: 3.5vh; color: var(--gold-light); }
+.podio-bloque { width: 100%; border-radius: 8px 8px 0 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 1vh; font-family: 'Bebas Neue', sans-serif; font-size: 7vh; color: rgba(0, 0, 0, 0.55); }
+
+/* Pantalla pública: ocupa toda la ventana */
+.publica { min-height: 100vh; display: flex; flex-direction: column; }
+.publica .kumite { flex: 1; min-height: 100vh; }
+
+@media print {
+  body { background: #fff; color: #000; }
+  .no-print { display: none !important; }
+  .card { border-color: #999; background: #fff; }
+}

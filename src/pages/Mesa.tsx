@@ -1,0 +1,89 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { Cargando, Logo } from '../components/Comunes'
+import { db } from '../db'
+import { useEnLinea, useMapaCompetidores, useTorneo } from '../hooks'
+import { avance } from '../logic/resultados'
+import { setPantalla } from '../logic/mesa'
+import { exportarPaquete } from '../logic/torneo'
+import MesaKata from './MesaKata'
+import MesaKumite from './MesaKumite'
+
+export default function Mesa() {
+  const { id, tatami: tStr } = useParams()
+  const tatami = parseInt(tStr ?? '1')
+  const torneo = useTorneo(id)
+  const comps = useMapaCompetidores(id)
+  const cats = useLiveQuery(
+    async () => (id ? (await db.categorias.where('tatami').equals(tatami).toArray()).filter((c) => c.torneoId === id).sort((a, b) => a.orden - b.orden) : []),
+    [id, tatami],
+  )
+  const pantalla = useLiveQuery(() => db.pantallas.get(tatami), [tatami])
+  const enLinea = useEnLinea()
+  const [elegida, setElegida] = useState<string>()
+
+  const jugables = useMemo(() => (cats ?? []).filter((c) => c.llave || c.kata), [cats])
+  const porDefecto = jugables.find((c) => c.estado === 'en_curso') ?? jugables.find((c) => c.estado === 'pendiente') ?? jugables[0]
+  const cat = jugables.find((c) => c.id === elegida) ?? porDefecto
+  const siguiente = jugables.find((c) => c.estado !== 'terminada' && c.id !== cat?.id)
+
+  useEffect(() => {
+    if (id && cat) void setPantalla(tatami, id, { categoriaId: cat.id, kataPreview: undefined, hanteiVotos: undefined, aviso: undefined })
+  }, [id, tatami, cat?.id])
+
+  if (!torneo || !cats) return <Cargando />
+  const espejo = pantalla?.torneoId === id ? !!pantalla?.espejo : false
+
+  return (
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="between no-print" style={{ padding: '6px 12px', background: '#0b0b12', borderBottom: '1px solid var(--border)', fontSize: 14 }}>
+        <div className="row">
+          <Link to={`/t/${torneo.id}`} className="btn btn-sm" aria-label="Volver al panel">←</Link>
+          <span className="bb gold" style={{ fontSize: 20 }}>Tatami {tatami}</span>
+          <select value={cat?.id ?? ''} onChange={(e) => setElegida(e.target.value)} aria-label="Categoría en curso" style={{ maxWidth: 380 }}>
+            {jugables.length === 0 && <option value="">Sin categorías con llave</option>}
+            {jugables.map((c) => {
+              const a = avance(c)
+              return (
+                <option key={c.id} value={c.id}>
+                  {c.estado === 'terminada' ? '✓ ' : c.estado === 'en_curso' ? '▶ ' : ''}
+                  {c.nombre} ({a.hechos}/{a.total})
+                </option>
+              )
+            })}
+          </select>
+        </div>
+        <div className="row">
+          <button className="btn btn-sm" onClick={() => window.open(`/t/${torneo.id}/pantalla/${tatami}`, `publico-${tatami}`, 'popup,width=1280,height=720')}>
+            Abrir pantalla del público
+          </button>
+          <button className="btn btn-sm" onClick={() => exportarPaquete(torneo.id, tatami)} title="Para llevar los resultados a la notebook del organizador">
+            Exportar resultados
+          </button>
+          <span className={`pill ${enLinea ? 'pill-ok' : 'pill-warn'}`}>{enLinea ? 'En línea · guardado en esta notebook' : 'Sin conexión · guardado en esta notebook'}</span>
+        </div>
+      </div>
+
+      {!cat && (
+        <div className="page stack" style={{ alignItems: 'center', textAlign: 'center', paddingTop: 60 }}>
+          <div className="row">
+            <Logo src={torneo.logoDojo} alt="Dojo" />
+            <Logo src={torneo.logoTorneo} alt="Torneo" />
+          </div>
+          <div className="bb gold" style={{ fontSize: 36 }}>{torneo.nombre}</div>
+          <div className="muted">
+            Este tatami no tiene categorías con llave. Asigná categorías y generá las llaves en la configuración (paso 5).
+          </div>
+          <Link className="btn btn-gold" to={`/t/${torneo.id}/config`}>Ir a la configuración</Link>
+        </div>
+      )}
+      {cat?.modalidad === 'Kumite' && cat.llave && (
+        <MesaKumite key={cat.id} torneo={torneo} cat={cat} comps={comps} tatami={tatami} espejo={espejo} siguiente={siguiente} onSiguiente={() => siguiente && setElegida(siguiente.id)} />
+      )}
+      {cat?.modalidad === 'Kata' && cat.kata && (
+        <MesaKata key={cat.id} torneo={torneo} cat={cat} comps={comps} tatami={tatami} siguiente={siguiente} onSiguiente={() => siguiente && setElegida(siguiente.id)} />
+      )}
+    </div>
+  )
+}
