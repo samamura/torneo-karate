@@ -28,6 +28,7 @@ export interface Torneo {
   variables: Record<VariableClave, VariableConfig>
   creado: number
   actualizado?: number // última modificación (para sincronizar)
+  version?: number // versión de la nube de la que parte esta copia
 }
 
 export type EstadoCategoria = 'pendiente' | 'en_curso' | 'terminada'
@@ -51,6 +52,7 @@ export interface Categoria {
   llave?: Llave
   kata?: KataEstado
   actualizado: number
+  version?: number // versión de la nube de la que parte esta copia
 }
 
 export interface Competidor {
@@ -67,6 +69,7 @@ export interface Competidor {
   categoriaIds: string[]
   asignacionManual?: string[] // categorías elegidas a mano (fusiones, correcciones)
   actualizado?: number // última modificación (para sincronizar)
+  version?: number // versión de la nube de la que parte esta copia
 }
 
 /* ───────────── Kumite ───────────── */

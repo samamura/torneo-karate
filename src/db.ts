@@ -13,6 +13,8 @@ export const db = new Dexie('torneo-karate') as Dexie & {
   competidores: EntityTable<Competidor, 'id'>
   pantallas: EntityTable<Pantalla, 'tatami'>
   eventos: EntityTable<Evento, 'id'>
+  /** Última versión de cada fila que esta notebook sabe que está en la nube (para fusionar). */
+  bases: EntityTable<{ tabla: string; id: string; datos: unknown }, 'id'>
 }
 
 db.version(1).stores({
@@ -22,6 +24,7 @@ db.version(1).stores({
   pantallas: 'tatami',
   eventos: '++id, torneoId, t',
 })
+db.version(2).stores({ bases: '[tabla+id]' })
 
 /* ───────── Seguimiento de cambios para la nube ───────── */
 
@@ -49,7 +52,7 @@ function seguir<T extends { id: string }>(tabla: TablaSync, torneoDe: (o: T) => 
   })
   t.hook('deleting', function (_k, obj, trans) {
     if (esRemota(trans)) return
-    anotar({ tabla, id: obj.id, torneoId: torneoDe(obj), borrar: true })
+    anotar({ tabla, id: obj.id, torneoId: torneoDe(obj), borrar: true, version: (obj as T & { version?: number }).version })
   })
 }
 

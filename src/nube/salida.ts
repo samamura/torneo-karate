@@ -13,6 +13,7 @@ export interface Pendiente {
   id: string
   torneoId: string
   borrar?: boolean
+  version?: number // en bajas: versión de la nube que se quiere borrar
 }
 
 const CLAVE = 'torneo-karate:salida'

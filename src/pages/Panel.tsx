@@ -40,6 +40,7 @@ export default function Panel() {
   const sinLlave = conComp.filter((c) => !c.llave && !c.kata)
   const correcciones = (eventos ?? []).filter((e) => e.tipo === 'correccion').slice(0, 3)
   const importaciones = (eventos ?? []).filter((e) => e.tipo === 'importar')
+  const conflictos = (eventos ?? []).filter((e) => e.tipo === 'conflicto').slice(0, 3)
   const restanteMin = conComp.filter((c) => c.estado !== 'terminada').reduce((s, c) => s + minutosEstimados(c, torneo, cuenta(c.id)), 0)
   const tatamis = Array.from({ length: torneo.tatamis }, (_, i) => i + 1)
   const med = medallero(cats, comps)
@@ -160,7 +161,8 @@ export default function Panel() {
                   <div key={c.id} className="err">● T{c.tatami}: desempate en curso en {c.nombre}.</div>
                 ))}
                 {correcciones.map((e) => <div key={e.id} className="muted">✎ {hora(e.t)} · {e.detalle}</div>)}
-                {sinLlave.length + solitarias.length + sinCategoria.length + correcciones.length === 0 && <div className="ok">Sin alertas.</div>}
+                {conflictos.map((e) => <div key={e.id} className="warn">⇄ {hora(e.t)} · {e.detalle}</div>)}
+                {sinLlave.length + solitarias.length + sinCategoria.length + correcciones.length + conflictos.length === 0 && <div className="ok">Sin alertas.</div>}
               </div>
             </div>
             <div className="card">

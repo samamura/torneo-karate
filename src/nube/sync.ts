@@ -4,16 +4,19 @@
  * - Todo se escribe primero en la notebook (IndexedDB). Cada cambio queda en la cola
  *   (`salida.ts`) y se sube en cuanto hay conexión.
  * - Al conectarse se baja todo el torneo y después llegan los cambios en vivo.
- * - Gana la versión más reciente de cada fila (`actualizado`). Como cada categoría
- *   tiene un solo tatami dueño, en la práctica dos mesas no editan lo mismo.
+ * - Cada fila tiene un número de versión de la nube. Si dos notebooks cambian la
+ *   misma fila, la segunda en subir recibe un conflicto y fusiona los dos cambios
+ *   campo por campo (ver `motor.ts` y `fusion.ts`). No depende de los relojes.
  * - Lo que todavía no se subió nunca se pisa con lo que viene de la nube.
  */
 import { liveQuery, type Subscription } from 'dexie'
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { db, marcarRemota } from '../db'
+import { db, marcarRemota, registrar } from '../db'
+import { nombreCompleto } from '../logic/categorias'
 import { marcarDesbloqueado } from '../logic/clave'
 import type { Categoria, Competidor, Pantalla, Torneo } from '../types'
 import { asegurarSesion, supabase } from './cliente'
+import { Motor, type AlmacenLocal, type Cola, type Fila, type FilaServidor, type Resultado, type Servidor } from './motor'
 import {
   activarEnNube,
   alCambiarCola,
@@ -24,7 +27,6 @@ import {
   pendientes,
   quitar,
   torneosEnNube,
-  type Pendiente,
   type TablaSync,
 } from './salida'
 
@@ -64,116 +66,99 @@ function fallo(torneoId: string, e: unknown) {
   else setEstado(torneoId, { fase: 'error', error: e instanceof Error ? e.message : String(e) })
 }
 
-/* ───────── Reglas de fusión ───────── */
-
-interface FilaNube {
-  id: string
-  actualizado: number
-  datos: Torneo | Categoria | Competidor
-}
-
-/** ¿Hay que guardar en la notebook la versión que vino de la nube? */
-export function debeAplicar(localActualizado: number | undefined, remotoActualizado: number, pendienteLocal: boolean): boolean {
-  if (pendienteLocal) return false // lo local todavía no se subió: manda lo local
-  return localActualizado === undefined || localActualizado < remotoActualizado
-}
+/* ───────── Motor: IndexedDB de un lado, Supabase del otro ───────── */
 
 const tablaLocal = (t: TablaSync) => db.table(t)
+const torneoDe = (tabla: TablaSync, f: Fila) => (tabla === 'torneos' ? f.id : String(f.torneoId))
+const claveBase = (tabla: TablaSync, id: string) => [tabla, id] as unknown as string
 
-async function aplicarFilas(tabla: TablaSync, filas: FilaNube[]) {
-  if (filas.length === 0) return
-  await db.transaction('rw', tablaLocal(tabla), async () => {
-    marcarRemota()
-    for (const f of filas) {
-      const local = (await tablaLocal(tabla).get(f.id)) as { actualizado?: number } | undefined
-      if (debeAplicar(local?.actualizado, f.actualizado, hayPendiente(tabla, f.id))) {
-        await tablaLocal(tabla).put({ ...f.datos, actualizado: f.actualizado })
-      }
-    }
-  })
+const almacen: AlmacenLocal = {
+  get: (tabla, id) => tablaLocal(tabla).get(id) as Promise<Fila | undefined>,
+  idsDelTorneo: async (tabla, torneoId) => (await tablaLocal(tabla).where('torneoId').equals(torneoId).primaryKeys()) as string[],
+  ponerRemota: (tabla, f) =>
+    db.transaction('rw', tablaLocal(tabla), async () => {
+      marcarRemota()
+      await tablaLocal(tabla).put(f)
+    }),
+  // Como cualquier edición de la app: queda anotada para subir.
+  ponerLocal: async (tabla, f) => {
+    await tablaLocal(tabla).put(f)
+    anotar({ tabla, id: f.id, torneoId: torneoDe(tabla, f) })
+  },
+  borrarRemota: (tabla, ids) =>
+    db.transaction('rw', tablaLocal(tabla), async () => {
+      marcarRemota()
+      await tablaLocal(tabla).bulkDelete(ids)
+    }),
+  fijarVersion: (tabla, id, version) =>
+    db.transaction('rw', tablaLocal(tabla), async () => {
+      marcarRemota()
+      await tablaLocal(tabla).update(id, { version })
+    }),
+  getBase: async (tabla, id) => (await db.bases.get(claveBase(tabla, id)))?.datos as Fila | undefined,
+  setBase: async (tabla, id, datos) => {
+    if (datos) await db.bases.put({ tabla, id, datos })
+    else await db.bases.delete(claveBase(tabla, id))
+  },
+  atomico: (tabla, fn) => db.transaction('rw', tablaLocal(tabla), db.bases, fn),
+  anotarChoque: async (tabla, id, campos, torneoId) => {
+    const nombre =
+      tabla === 'categorias'
+        ? (await db.categorias.get(id))?.nombre
+        : tabla === 'competidores'
+          ? nombreCompleto(await db.competidores.get(id))
+          : 'Datos del torneo'
+    const que = campos.includes('borrado')
+      ? 'se borró en una notebook y se editó en otra, así que se mantuvo'
+      : campos.some((c) => c.startsWith('llave.'))
+        ? 'el mismo combate se cargó en dos notebooks y quedó el más avanzado'
+        : `dos notebooks cambiaron lo mismo (${campos.join(', ')}) y quedó lo de esta notebook`
+    await registrar({ torneoId, tipo: 'conflicto', detalle: `${nombre || id}: ${que}. Conviene revisarlo.` })
+  },
 }
 
-async function borrarLocal(tabla: TablaSync, ids: string[]) {
-  const sinPendiente = ids.filter((id) => !hayPendiente(tabla, id))
-  if (sinPendiente.length === 0) return
-  await db.transaction('rw', tablaLocal(tabla), async () => {
-    marcarRemota()
-    await tablaLocal(tabla).bulkDelete(sinPendiente)
-  })
+async function rpc(nombre: 'guardar' | 'borrar', args: Record<string, unknown>): Promise<Resultado[]> {
+  const { data, error } = await supabase!.rpc(nombre, args)
+  if (error) throw new Error(error.message)
+  return data as Resultado[]
 }
 
-/* ───────── Bajar ───────── */
-
-async function leerTodo(tabla: 'categorias' | 'competidores', torneoId: string): Promise<FilaNube[]> {
-  const out: FilaNube[] = []
+async function leerTodo(tabla: TablaSync, torneoId: string): Promise<FilaServidor[]> {
+  const out: FilaServidor[] = []
   for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await supabase!.from(tabla).select('id, actualizado, datos').eq('torneo_id', torneoId).range(desde, desde + 999)
+    const q = supabase!.from(tabla).select('id, version, datos')
+    const { data, error } = await (tabla === 'torneos' ? q.eq('id', torneoId) : q.eq('torneo_id', torneoId)).range(desde, desde + 999)
     if (error) throw new Error(error.message)
-    out.push(...(data as FilaNube[]))
+    out.push(...(data as FilaServidor[]))
     if (data.length < 1000) return out
   }
 }
 
-/** Baja el torneo completo y lo fusiona con lo local (también borra lo que se borró en otra notebook). */
-export async function bajar(torneoId: string) {
-  const { data: t, error } = await supabase!.from('torneos').select('id, actualizado, datos').eq('id', torneoId).maybeSingle()
-  if (error) throw new Error(error.message)
-  if (!t) throw new Error('El torneo no está en la nube o esta notebook no tiene acceso.')
-  await aplicarFilas('torneos', [t as FilaNube])
-  for (const tabla of ['categorias', 'competidores'] as const) {
-    const remotas = await leerTodo(tabla, torneoId)
-    await aplicarFilas(tabla, remotas)
-    const ids = new Set(remotas.map((r) => r.id))
-    const locales = (await tablaLocal(tabla).where('torneoId').equals(torneoId).primaryKeys()) as string[]
-    await borrarLocal(tabla, locales.filter((id) => !ids.has(id)))
-  }
+const servidor: Servidor = {
+  guardar: (tabla, filas) => rpc('guardar', { p_tabla: tabla, p_filas: filas }),
+  borrar: (tabla, items) => rpc('borrar', { p_tabla: tabla, p_items: items }),
+  leer: leerTodo,
 }
+
+const cola: Cola = { pendientes: (t) => pendientes(t), hayPendiente, quitar }
+
+const motor = new Motor(almacen, servidor, cola)
+
+/** Baja el torneo completo y lo fusiona con lo local (también borra lo que se borró en otra notebook). */
+export const bajar = (torneoId: string) => motor.bajar(torneoId)
 
 /* ───────── Subir ───────── */
 
-function aFila(tabla: TablaSync, o: Torneo | Categoria | Competidor) {
-  const actualizado = o.actualizado ?? Date.now()
-  if (tabla === 'torneos') {
-    const t = o as Torneo
-    return { id: t.id, codigo: t.codigoNube, actualizado, datos: t }
-  }
-  return { id: o.id, torneo_id: (o as Categoria).torneoId, actualizado, datos: o }
-}
-
 const subiendo = new Set<string>()
 
-/** Sube todo lo pendiente de un torneo. */
+/** Sube todo lo pendiente de un torneo. Si otra notebook cambió lo mismo, se fusiona y se reintenta. */
 export async function subir(torneoId: string) {
   if (!supabase || subiendo.has(torneoId)) return
-  const cola = pendientes(torneoId)
-  if (cola.length === 0) return setEstado(torneoId, { fase: 'sincronizado', error: undefined })
+  if (pendientes(torneoId).length === 0) return setEstado(torneoId, { fase: 'sincronizado', error: undefined })
   subiendo.add(torneoId)
   setEstado(torneoId, { fase: 'subiendo' })
   try {
-    const hechos: Pendiente[] = []
-    // Primero el torneo (las demás filas dependen de él), después altas y cambios, al final las bajas.
-    for (const tabla of ['torneos', 'competidores', 'categorias'] as const) {
-      const grupo = cola.filter((p) => p.tabla === tabla && !p.borrar)
-      if (grupo.length === 0) continue
-      const filas = []
-      for (const p of grupo) {
-        const o = await tablaLocal(tabla).get(p.id)
-        if (o) filas.push(aFila(tabla, o))
-      }
-      for (let i = 0; i < filas.length; i += 200) {
-        const { error } = await supabase.from(tabla).upsert(filas.slice(i, i + 200))
-        if (error) throw new Error(error.message)
-      }
-      hechos.push(...grupo)
-    }
-    for (const tabla of ['categorias', 'competidores'] as const) {
-      const grupo = cola.filter((p) => p.tabla === tabla && p.borrar)
-      if (grupo.length === 0) continue
-      const { error } = await supabase.from(tabla).delete().in('id', grupo.map((p) => p.id))
-      if (error) throw new Error(error.message)
-      hechos.push(...grupo)
-    }
-    quitar(hechos)
+    await motor.subir(torneoId)
     setEstado(torneoId, { fase: pendientes(torneoId).length ? 'subiendo' : 'sincronizado', error: undefined, ultima: Date.now() })
   } catch (e) {
     fallo(torneoId, e)
@@ -215,8 +200,8 @@ async function conectar(torneoId: string) {
   }
   if (canales.has(torneoId)) return
   const alCambio = (tabla: TablaSync) => (p: { eventType: string; new: Record<string, unknown>; old: Record<string, unknown> }) => {
-    if (p.eventType === 'DELETE') void borrarLocal(tabla, [String(p.old.id)])
-    else void aplicarFilas(tabla, [p.new as unknown as FilaNube])
+    if (p.eventType === 'DELETE') void motor.borradaEnNube(tabla, String(p.old.id))
+    else void motor.aplicar(tabla, [{ id: String(p.new.id), version: Number(p.new.version), datos: p.new.datos as Fila }])
   }
   const canal = supabase
     .channel(`torneo:${torneoId}`)
@@ -371,10 +356,15 @@ export async function activarNube(torneoId: string): Promise<string> {
   if (!t.claveHash) throw new Error('Primero poné una contraseña al torneo (Configurar → Datos): las mesas la usan para unirse.')
   await asegurarSesion()
   let codigo = t.codigoNube ?? nuevoCodigo()
+  let insertado: Torneo | undefined
   for (let intento = 0; ; intento++) {
-    const datos: Torneo = { ...t, codigoNube: codigo, actualizado: Date.now() }
-    const { error } = await supabase.from('torneos').insert({ id: t.id, codigo, actualizado: datos.actualizado, datos })
-    if (!error) break
+    const { version: _v, ...resto } = t
+    const datos: Torneo = { ...resto, codigoNube: codigo, actualizado: Date.now() }
+    const { error } = await supabase.from('torneos').insert({ id: t.id, codigo, actualizado: datos.actualizado, datos, version: 1 })
+    if (!error) {
+      insertado = datos
+      break
+    }
     if (error.code === '23505' && error.message.includes('torneos_pkey')) break // ya estaba subido (se había activado antes)
     if (error.code === '23505' && intento < 5) {
       codigo = nuevoCodigo()
@@ -383,7 +373,14 @@ export async function activarNube(torneoId: string): Promise<string> {
     throw new Error(error.message)
   }
   activarEnNube(torneoId)
-  await db.torneos.update(torneoId, { codigoNube: codigo })
+  if (insertado) {
+    const datos = insertado
+    await db.transaction('rw', db.torneos, db.bases, async () => {
+      marcarRemota()
+      await db.torneos.update(torneoId, { codigoNube: codigo, version: 1 })
+      await almacen.setBase('torneos', torneoId, datos as unknown as Fila)
+    })
+  } else await db.torneos.update(torneoId, { codigoNube: codigo }) // ya estaba: se sube y se fusiona
   const [cats, comps] = await Promise.all([
     db.categorias.where('torneoId').equals(torneoId).primaryKeys(),
     db.competidores.where('torneoId').equals(torneoId).primaryKeys(),
