@@ -9,12 +9,17 @@ export const VARIABLES: { clave: VariableClave; nombre: string; soloKumite?: boo
 
 export const MODALIDADES: Modalidad[] = ['Kata', 'Kumite']
 
+/** Cinturones en orden de menor a mayor. */
+export const CINTURONES = ['Blanco', 'Celeste', 'Amarillo', 'Naranja', 'Verde', 'Azul', 'Marrón', 'Negro']
+
+export const GRUPOS_GRADUACION = ['Blanco, celeste y amarillo', 'Naranja, verde y azul', 'Marrón y negro']
+
 export function variablesPorDefecto(): Torneo['variables'] {
   return {
     sexo: { activa: true, valores: ['Femenino', 'Masculino'] },
     edad: { activa: true, valores: ['8-9', '10-11', '12-13', '14-15', '16-17', '+18'] },
     peso: { activa: true, valores: ['-50', '-57', '-63', '-70', '+70'] },
-    graduacion: { activa: false, valores: ['Blanco a verde', 'Azul a marrón', 'Negro'] },
+    graduacion: { activa: true, valores: [...GRUPOS_GRADUACION] },
   }
 }
 
@@ -74,6 +79,34 @@ export function categoriaPeso(peso: number, valores: string[]): string | undefin
 }
 
 const norm = (s?: string) => (s ?? '').trim().toLowerCase()
+const sinTildes = (s?: string) => norm(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
+/** Posición del cinturón (0 = blanco), o -1 si no se reconoce. Acepta «marron», «Cinturón verde», etc. */
+export function nivelCinturon(s?: string): number {
+  const t = sinTildes(s)
+  if (!t) return -1
+  return CINTURONES.findIndex((c) => t.includes(sinTildes(c)))
+}
+
+/**
+ * ¿El cinturón del competidor entra en el grupo de la categoría?
+ * El grupo puede ser una lista («Naranja, verde y azul», «Marrón / negro»), un rango
+ * («Blanco a amarillo») o un solo color («Negro»).
+ */
+export function coincideGraduacion(cinturon: string | undefined, grupo: string): boolean {
+  if (norm(cinturon) === norm(grupo)) return true
+  const nivel = nivelCinturon(cinturon)
+  if (nivel < 0) return false
+  const g = sinTildes(grupo)
+  const rango = g.match(/^(.+?)\s+(?:a|al|hasta)\s+(.+)$/)
+  if (rango) {
+    const [a, b] = [nivelCinturon(rango[1]), nivelCinturon(rango[2])]
+    if (a >= 0 && b >= 0) return nivel >= Math.min(a, b) && nivel <= Math.max(a, b)
+  }
+  return g
+    .split(/\s*(?:,|\/|\by\b|\be\b)\s*/)
+    .some((parte) => parte && nivelCinturon(parte) === nivel)
+}
 
 function coincideSexo(sexoComp: string | undefined, sexoCat: string): boolean {
   if (norm(sexoCat).startsWith('mix')) return true
@@ -110,10 +143,14 @@ export function asignar(comp: Competidor, categorias: Categoria[], torneo: Torne
         (!c.sexo || coincideSexo(comp.sexo, c.sexo)) &&
         (!c.edad || (edad !== undefined && coincideEdad(edad, c.edad))) &&
         (!c.peso || c.peso === peso) &&
-        (!c.graduacion || norm(c.graduacion) === norm(comp.graduacion)),
+        (!c.graduacion || coincideGraduacion(comp.graduacion, c.graduacion)),
     )
     if (cat) ids.push(cat.id)
-    else problemas.push(`Sin categoría de ${mod.toLowerCase()}${edad !== undefined ? ` (edad ${edad})` : ''}`)
+    else if (v.graduacion.activa && !comp.graduacion) problemas.push('Falta la graduación')
+    else
+      problemas.push(
+        `Sin categoría de ${mod.toLowerCase()}${edad !== undefined ? ` (edad ${edad}` : ''}${v.graduacion.activa && comp.graduacion ? `${edad !== undefined ? ', ' : ' ('}${comp.graduacion.toLowerCase()})` : edad !== undefined ? ')' : ''}`,
+      )
   }
   if (comp.modalidades.length === 0) problemas.push('No tiene modalidades')
   return { categoriaIds: ids, problemas }

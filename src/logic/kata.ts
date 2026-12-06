@@ -124,6 +124,16 @@ export function cortesValidos(cantidad: number, cortes: number[]): number[] {
   return out
 }
 
+/**
+ * Al escribir una nota sin punto, lo pone solo: «75» → «7.5», «10» → «10», «100» → «10.0».
+ * Si la persona escribe el punto (o una coma), se respeta lo que escribió.
+ */
+export function autoPunto(s: string): string {
+  if (!/^\d+$/.test(s) || s.length < 2) return s
+  if (s.startsWith('10')) return s.length === 2 ? '10' : `10.${s.slice(2)}`
+  return `${s[0]}.${s.slice(1)}`
+}
+
 export function iniciarKata(orden: string[], cortes: number[] = []): KataEstado {
   return { fase: 'presenta', orden, actual: 0, resultados: [], segmentos: [], ronda: 0, cortes: cortesValidos(orden.length, cortes), anteriores: [] }
 }

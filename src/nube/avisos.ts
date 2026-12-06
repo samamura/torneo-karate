@@ -6,6 +6,7 @@ export interface Presente {
   tatami?: number // undefined: no es una mesa (por ejemplo, el panel)
   categoriaId?: string
   desde: number
+  emergencia?: number // la mesa avisó una emergencia médica (desde cuándo)
 }
 
 export interface Aviso {

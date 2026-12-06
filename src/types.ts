@@ -44,6 +44,7 @@ export interface Categoria {
   graduacion?: string
   jueces?: Jueces // solo kata; si falta se usa el del torneo
   duracion?: number // solo kumite; si falta se usa el del torneo
+  kataCortes?: number[] // solo kata: rondas de esta categoría; si falta se usa el del torneo
   tatami?: number
   orden: number
   estado: EstadoCategoria
@@ -176,6 +177,8 @@ export interface Pantalla {
   kataPreview?: { competidorId: string; notas: number[]; calc: Calculo }
   /** Kata: votos del hantei en curso. */
   hanteiVotos?: ('rojo' | 'blanco' | '')[]
+  /** Desde cuándo la mesa avisó una emergencia médica (sin resolver). */
+  emergencia?: number
   actualizado: number
 }
 

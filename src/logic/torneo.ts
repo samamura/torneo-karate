@@ -3,7 +3,7 @@ import type { Categoria, Competidor, Torneo } from '../types'
 import { asignar, combinaciones, nombreCategoria, variablesPorDefecto } from './categorias'
 import { iniciarKata } from './kata'
 import { generarLlave } from './kumite'
-import { minutosEstimados } from './resultados'
+import { avance, minutosEstimados } from './resultados'
 
 export async function crearTorneo(): Promise<string> {
   const t: Torneo = {
@@ -43,20 +43,46 @@ export async function regenerarCategorias(t: Torneo) {
   await reasignarCompetidores(t)
 }
 
+/** Quiénes están en la llave o en el orden de salida ya generados de una categoría. */
+export function participantesPreparados(c: Categoria): string[] | undefined {
+  if (c.llave) return c.llave.combates.filter((x) => x.ronda === 0).flatMap((x) => [x.shiro, x.aka]).filter((x): x is string => !!x)
+  if (c.kata) return c.kata.orden
+  return undefined
+}
+
 export async function reasignarCompetidores(t: Torneo) {
   const cats = await db.categorias.where('torneoId').equals(t.id).toArray()
   const comps = await db.competidores.where('torneoId').equals(t.id).toArray()
-  // Las categorías ya iniciadas conservan sus competidores.
-  const fijas = new Set(cats.filter((c) => c.estado !== 'pendiente' || c.llave || c.kata).map((c) => c.id))
+  // Solo las categorías que ya empezaron conservan sus competidores. Las que tienen la
+  // llave generada pero no empezaron siguen recibiendo competidores (y se re-sortean).
+  const fijas = new Set(cats.filter((c) => c.estado !== 'pendiente').map((c) => c.id))
   const libres = cats.filter((c) => !fijas.has(c.id))
-  await db.competidores.bulkPut(
-    comps.map((c) => {
-      const conservadas = c.categoriaIds.filter((id) => fijas.has(id) || (c.asignacionManual ?? []).includes(id))
-      const mods = new Set(conservadas.map((id) => cats.find((x) => x.id === id)?.modalidad))
-      const auto = asignar({ ...c, modalidades: c.modalidades.filter((m) => !mods.has(m)) }, libres, t).categoriaIds
-      return { ...c, categoriaIds: [...new Set([...conservadas, ...auto])] }
-    }),
-  )
+  const nuevos = comps.map((c) => {
+    const conservadas = c.categoriaIds.filter((id) => fijas.has(id) || (c.asignacionManual ?? []).includes(id))
+    const mods = new Set(conservadas.map((id) => cats.find((x) => x.id === id)?.modalidad))
+    const auto = asignar({ ...c, modalidades: c.modalidades.filter((m) => !mods.has(m)) }, libres, t).categoriaIds
+    return { ...c, categoriaIds: [...new Set([...conservadas, ...auto])] }
+  })
+  // Solo se guardan los que cambiaron (para no subir todo a la nube cada vez).
+  const cambiados = nuevos.filter((c, i) => c.categoriaIds.join() !== comps[i].categoriaIds.join())
+  if (cambiados.length) await db.competidores.bulkPut(cambiados)
+
+  // Categorías sin empezar cuya llave ya no coincide con sus competidores: se vuelven a sortear.
+  for (const c of libres) {
+    const antes = participantesPreparados(c)
+    if (!antes) continue
+    const ahora = nuevos.filter((x) => x.categoriaIds.includes(c.id))
+    if ([...antes].sort().join() === ahora.map((x) => x.id).sort().join()) continue
+    await db.categorias.update(c.id, { ...prepararUna(c, ahora, t), actualizado: Date.now() })
+  }
+}
+
+/** Llave (kumite) u orden de salida (kata) nuevos para una categoría que no empezó. */
+export function prepararUna(c: Categoria, comps: Competidor[], t: Torneo): Pick<Categoria, 'llave' | 'kata'> {
+  if (comps.length < 1) return { llave: undefined, kata: undefined }
+  if (c.modalidad === 'Kumite') return { llave: generarLlave(comps, t.separarClub, c.duracion ?? t.kumiteDuracion) }
+  const orden = comps.map((x) => x.id).sort(() => Math.random() - 0.5)
+  return { kata: iniciarKata(orden, c.kataCortes ?? t.kataCortes ?? []) }
 }
 
 export function problemasCompetidor(c: Competidor, cats: Categoria[], t: Torneo): string[] {
@@ -75,19 +101,8 @@ export async function prepararCategorias(t: Torneo, rehacer = false) {
   for (const c of cats) {
     if (c.estado !== 'pendiente') continue // nunca se toca una categoría que ya empezó
     const comps = await competidoresDe(c.id)
-    const cambios: Partial<Categoria> = {}
-    if (comps.length < 1) {
-      cambios.llave = undefined
-      cambios.kata = undefined
-    } else if (c.modalidad === 'Kumite') {
-      if (c.llave && !rehacer) continue
-      cambios.llave = generarLlave(comps, t.separarClub, c.duracion ?? t.kumiteDuracion)
-    } else {
-      if (c.kata && !rehacer) continue
-      const orden = comps.map((x) => x.id).sort(() => Math.random() - 0.5)
-      cambios.kata = iniciarKata(orden, t.kataCortes ?? [])
-    }
-    await db.categorias.update(c.id, { ...cambios, estado: 'pendiente', actualizado: Date.now() })
+    if (comps.length > 0 && (c.llave || c.kata) && !rehacer) continue
+    await db.categorias.update(c.id, { ...prepararUna(c, comps, t), estado: 'pendiente', actualizado: Date.now() })
   }
   await registrar({ torneoId: t.id, tipo: 'llaves', detalle: rehacer ? 'Llaves regeneradas' : 'Llaves generadas' })
 }
@@ -97,9 +112,16 @@ export async function repartirTatamis(t: Torneo) {
   const cats = await db.categorias.where('torneoId').equals(t.id).toArray()
   const carga = Array(t.tatamis).fill(0)
   const conCant = await Promise.all(cats.map(async (c) => ({ c, n: (await competidoresDe(c.id)).length })))
+  // Lo que ya empezó se queda en su tatami, pero cuenta para la carga: si no, todo lo
+  // pendiente iría a parar al primer tatami y otro quedaría vacío.
+  for (const x of conCant) {
+    if (x.n === 0 || x.c.estado !== 'en_curso' || !x.c.tatami || x.c.tatami > t.tatamis) continue
+    const a = avance(x.c)
+    carga[x.c.tatami - 1] += minutosEstimados(x.c, t, x.n) * (a.total ? 1 - a.hechos / a.total : 1)
+  }
   const activas = conCant.filter((x) => x.n > 0 && x.c.estado === 'pendiente')
   activas.sort((a, b) => minutosEstimados(b.c, t, b.n) - minutosEstimados(a.c, t, a.n))
-  let orden = 0
+  let orden = conCant.filter((x) => x.c.estado !== 'pendiente').reduce((m, x) => Math.max(m, x.c.orden), 0)
   for (const x of activas) {
     const i = carga.indexOf(Math.min(...carga))
     carga[i] += minutosEstimados(x.c, t, x.n)

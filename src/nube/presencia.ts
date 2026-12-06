@@ -37,6 +37,7 @@ interface Sala {
 }
 
 const salas = new Map<string, Sala>()
+const desdeMesa = new Map<string, number>() // desde cuándo esta ventana tiene abierta cada mesa
 const oyentes = new Set<() => void>()
 const avisar = () => oyentes.forEach((f) => f())
 const VACIO: Presente[] = []
@@ -86,10 +87,12 @@ export function escuchar(torneoId: string): () => void {
 }
 
 /** Anunciar que esta ventana tiene abierta una mesa (y qué categoría). */
-export function anunciar(torneoId: string, tatami: number, categoriaId?: string): () => void {
+export function anunciar(torneoId: string, tatami: number, categoriaId?: string, emergencia?: number): () => void {
   const s = abrirSala(torneoId)
   if (!s) return () => {}
-  s.mio = { ventana: miVentana, notebook: miNotebook, tatami, categoriaId, desde: s.mio?.tatami === tatami ? s.mio.desde : Date.now() }
+  const desde = desdeMesa.get(`${torneoId}:${tatami}`) ?? Date.now()
+  desdeMesa.set(`${torneoId}:${tatami}`, desde)
+  s.mio = { ventana: miVentana, notebook: miNotebook, tatami, categoriaId, desde, emergencia }
   if (s.unido) void s.canal.track(s.mio)
   return () => {
     if (s.mio?.tatami === tatami && s.mio.categoriaId === categoriaId) {

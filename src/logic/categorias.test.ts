@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
-import { asignar, categoriaPeso, coincideEdad, combinaciones, edadEn, nombreCategoria, variablesPorDefecto } from './categorias'
+import { asignar, categoriaPeso, coincideEdad, coincideGraduacion, combinaciones, edadEn, nombreCategoria, variablesPorDefecto } from './categorias'
 import { leerExcel } from './excel'
 import type { Categoria, Competidor, Torneo } from '../types'
 
@@ -35,20 +35,47 @@ describe('reglas de categorías', () => {
   })
   it('combinaciones: el peso solo aplica a kumite', () => {
     const c = combinaciones(torneo)
-    expect(c.filter((x) => x.modalidad === 'Kata')).toHaveLength(2 * 6)
-    expect(c.filter((x) => x.modalidad === 'Kumite')).toHaveLength(2 * 6 * 5)
+    expect(c.filter((x) => x.modalidad === 'Kata')).toHaveLength(2 * 6 * 3)
+    expect(c.filter((x) => x.modalidad === 'Kumite')).toHaveLength(2 * 6 * 5 * 3)
   })
   it('asigna kata y kumite, y avisa si falta el peso', () => {
     const cats: Categoria[] = combinaciones(torneo).map((c, i) => ({ ...c, id: `c${i}`, torneoId: 't', nombre: nombreCategoria(c), orden: i, estado: 'pendiente', actualizado: 0 }))
-    const comp: Competidor = { id: 'x', torneoId: 't', nombre: 'A', apellido: 'B', club: 'C', fechaNac: '2013-05-20', sexo: 'Femenino', peso: 42, modalidades: ['Kata', 'Kumite'], categoriaIds: [] }
+    const comp: Competidor = { id: 'x', torneoId: 't', nombre: 'A', apellido: 'B', club: 'C', fechaNac: '2013-05-20', sexo: 'Femenino', peso: 42, graduacion: 'Azul', modalidades: ['Kata', 'Kumite'], categoriaIds: [] }
     const r = asignar(comp, cats, torneo)
     expect(r.problemas).toEqual([])
     expect(r.categoriaIds.map((id) => cats.find((c) => c.id === id)!.nombre)).toEqual([
-      'Kata · Femenino · 12-13 años',
-      'Kumite · Femenino · 12-13 años · -50 kg',
+      'Kata · Femenino · 12-13 años · Naranja, verde y azul',
+      'Kumite · Femenino · 12-13 años · -50 kg · Naranja, verde y azul',
     ])
+    expect(asignar({ ...comp, graduacion: undefined }, cats, torneo).problemas).toContain('Falta la graduación')
     const sinPeso = asignar({ ...comp, peso: undefined }, cats, torneo)
     expect(sinPeso.problemas).toContain('Sin peso: no entra en kumite')
+  })
+})
+
+describe('graduaciones por grupo', () => {
+  it('listas, rangos y un solo color, con o sin tildes', () => {
+    expect(coincideGraduacion('Celeste', 'Blanco, celeste y amarillo')).toBe(true)
+    expect(coincideGraduacion('Naranja', 'Blanco, celeste y amarillo')).toBe(false)
+    expect(coincideGraduacion('marron', 'Marrón y negro')).toBe(true)
+    expect(coincideGraduacion('Cinturón negro', 'Marrón y negro')).toBe(true)
+    expect(coincideGraduacion('Verde', 'Blanco a verde')).toBe(true)
+    expect(coincideGraduacion('Azul', 'Blanco a verde')).toBe(false)
+    expect(coincideGraduacion('Negro', 'Negro')).toBe(true)
+    expect(coincideGraduacion('2º dan', '2º dan')).toBe(true) // valores propios: coincidencia exacta
+    expect(coincideGraduacion(undefined, 'Negro')).toBe(false)
+  })
+
+  it('con la configuración por defecto, todos los del Excel de ejemplo quedan con categoría', async () => {
+    // Se arma el nombre del módulo así para que el compilador de la app (sin tipos de Node) no lo revise.
+    const fs: { readFileSync(p: string): Uint8Array } = await import(/* @vite-ignore */ ['node', 'fs'].join(':'))
+    const buf = fs.readFileSync('ejemplos/competidores-ejemplo.xlsx')
+    const file = { arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) } as unknown as File
+    const filas = await leerExcel(file)
+    const cats: Categoria[] = combinaciones(torneo).map((c, i) => ({ ...c, id: `c${i}`, torneoId: 't', nombre: nombreCategoria(c), orden: i, estado: 'pendiente', actualizado: 0 }))
+    const problemas = filas.flatMap((f) => asignar({ ...f.datos, id: 'x', torneoId: 't', categoriaIds: [] }, cats, torneo).problemas.map((p) => `${f.datos.nombre}: ${p}`))
+    expect(filas).toHaveLength(33)
+    expect(problemas).toEqual([])
   })
 })
 

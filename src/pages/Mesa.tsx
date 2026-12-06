@@ -38,7 +38,8 @@ export default function Mesa() {
 
   // Avisar si este tatami (o esta categoría) está abierto en otro lugar a la vez.
   const enNube = !!id && estaEnNube(id)
-  useEffect(() => (id && enNube ? anunciar(id, tatami, cat?.id) : undefined), [id, enNube, tatami, cat?.id])
+  const emergencia = pantalla?.torneoId === id ? pantalla?.emergencia : undefined
+  useEffect(() => (id && enNube ? anunciar(id, tatami, cat?.id, emergencia) : undefined), [id, enNube, tatami, cat?.id, emergencia])
   const presentes = usePresentes(enNube ? id : undefined)
   const avisos = avisosMesa({ ventana: miVentana, notebook: miNotebook, tatami, categoriaId: cat?.id }, presentes)
 
@@ -104,7 +105,18 @@ export default function Mesa() {
         </div>
       )}
       {cat?.modalidad === 'Kumite' && cat.llave && (
-        <MesaKumite key={cat.id} torneo={torneo} cat={cat} comps={comps} tatami={tatami} espejo={espejo} siguiente={siguiente} onSiguiente={() => siguiente && setElegida(siguiente.id)} />
+        <MesaKumite
+          key={cat.id}
+          torneo={torneo}
+          cat={cat}
+          comps={comps}
+          tatami={tatami}
+          espejo={espejo}
+          emergencia={emergencia}
+          avisoLlega={!enNube ? 'local' : enLinea ? 'nube' : 'sin_conexion'}
+          siguiente={siguiente}
+          onSiguiente={() => siguiente && setElegida(siguiente.id)}
+        />
       )}
       {cat?.modalidad === 'Kata' && cat.kata && (
         <MesaKata key={cat.id} torneo={torneo} cat={cat} comps={comps} tatami={tatami} siguiente={siguiente} onSiguiente={() => siguiente && setElegida(siguiente.id)} />

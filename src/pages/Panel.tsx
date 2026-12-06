@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Cargando, Metrica, Topbar } from '../components/Comunes'
 import { db } from '../db'
-import { useCategorias, useCompetidores, useTorneo } from '../hooks'
+import { sonidoFin, useCategorias, useCompetidores, useTorneo } from '../hooks'
 import { nombreCompleto } from '../logic/categorias'
 import { exportarHojas } from '../logic/excel'
 import { clasificacionGeneral, nombreRondaKata, puestos, rondasTotales } from '../logic/kata'
@@ -34,7 +34,21 @@ export default function Panel() {
   useEffect(() => void pedirPersistencia().then(setPersistente), [])
   const enNube = !!id && estaEnNube(id)
   useEffect(() => (id && enNube ? escuchar(id) : undefined), [id, enNube])
-  const abiertas = abiertasPorTatami(usePresentes(enNube ? id : undefined))
+  const presentes = usePresentes(enNube ? id : undefined)
+  const abiertas = abiertasPorTatami(presentes)
+  // Emergencias médicas: de las mesas de otras notebooks (nube) y de las de esta notebook.
+  const pantallasLocales = useLiveQuery(() => db.pantallas.toArray(), [])
+  const emergencias = new Map<number, number>()
+  for (const p of presentes) if (p.emergencia && p.tatami) emergencias.set(p.tatami, p.emergencia)
+  for (const p of pantallasLocales ?? []) if (p.emergencia && p.torneoId === id) emergencias.set(p.tatami, p.emergencia)
+  const claveEmergencias = [...emergencias.keys()].sort().join()
+  const emergenciasAntes = useRef('')
+  useEffect(() => {
+    // Suena cuando aparece una emergencia nueva.
+    const nuevas = claveEmergencias.split(',').filter((k) => k && !emergenciasAntes.current.split(',').includes(k))
+    emergenciasAntes.current = claveEmergencias
+    if (nuevas.length) sonidoFin()
+  }, [claveEmergencias])
   if (!torneo || !cats || !comps) return <Cargando />
 
   const porId = new Map(comps.map((c) => [c.id, c]))
@@ -68,6 +82,16 @@ export default function Panel() {
     <>
       <Topbar torneo={torneo} sub={`Panel del organizador · ${torneo.fecha.split('-').reverse().join('/')}${torneo.sede ? ' · ' + torneo.sede : ''}`} volver="/" />
       <div className="page stack">
+        {[...emergencias].sort((a, b) => a[0] - b[0]).map(([n, desde]) => (
+          <div
+            key={n}
+            role="alert"
+            style={{ padding: '14px 18px', borderRadius: 10, background: 'rgba(220, 38, 38, 0.25)', border: '2px solid #ef4444', color: '#fecaca', fontWeight: 700, fontSize: 20, animation: 'parpadeo 1s step-start 3' }}
+          >
+            ✚ EMERGENCIA MÉDICA en el tatami {n} ({hora(desde)})
+            <div style={{ fontSize: 13, fontWeight: 400 }}>El aviso se va cuando la mesa la marca como resuelta.</div>
+          </div>
+        ))}
         <div className="between">
           <div className="row">
             <Link className="btn" to={`/t/${torneo.id}/config`}>Configurar</Link>

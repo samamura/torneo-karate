@@ -101,13 +101,13 @@ table.tbl td { padding: 6px 8px; border-bottom: 1px solid #1c1c2a; }
 .kdiv { width: 5px; background: #111; flex-shrink: 0; z-index: 2; box-shadow: 0 0 20px rgba(0, 0, 0, 0.7); }
 .knombre { font-family: 'Bebas Neue', sans-serif; font-size: clamp(28px, 4.6vw, 74px); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kclub { font-size: clamp(12px, 1.3vw, 18px); font-weight: 700; letter-spacing: 0.1em; opacity: 0.7; text-transform: uppercase; }
-.kpanel.aka .knombre, .kpanel.aka .kclub { text-align: right; }
+.kpanel.der .knombre, .kpanel.der .kclub { text-align: right; }
 .kpens { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.kpanel.aka .kpens { align-items: flex-end; }
+.kpanel.der .kpens { align-items: flex-end; }
 .kpen { display: flex; align-items: center; gap: 7px; }
-.kpanel.aka .kpen { flex-direction: row-reverse; }
+.kpanel.der .kpen { flex-direction: row-reverse; }
 .kpen-lbl { font-family: 'Bebas Neue', sans-serif; font-size: clamp(11px, 1.2vw, 16px); letter-spacing: 0.14em; min-width: 54px; }
-.kpanel.shiro .kpen-lbl { text-align: right; }
+.kpanel.izq .kpen-lbl { text-align: right; }
 .pbox { width: clamp(20px, 2.2vw, 32px); height: clamp(20px, 2.2vw, 32px); border-radius: 3px; border: 2.5px solid currentColor; background: transparent; padding: 0; cursor: pointer; color: inherit; }
 .pbox.on { background: currentColor; }
 .kscore { flex: 1; display: flex; align-items: center; justify-content: center; font-family: 'Bebas Neue', sans-serif; font-size: clamp(140px, 26vw, 420px); line-height: 0.88; cursor: pointer; transition: transform 0.15s, color 0.15s; }

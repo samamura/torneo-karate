@@ -14,13 +14,16 @@ interface Props {
   comps: Map<string, Competidor>
   tatami: number
   espejo: boolean
+  emergencia?: number
+  /** A quién le llega el aviso de emergencia: a todas las notebooks, solo a esta, o a nadie por ahora. */
+  avisoLlega: 'nube' | 'local' | 'sin_conexion'
   siguiente?: Categoria
   onSiguiente: () => void
 }
 
 const NOMBRE: Record<Lado, string> = { shiro: 'Shiro', aka: 'Aka' }
 
-export default function MesaKumite({ torneo, cat, comps, tatami, espejo, siguiente, onSiguiente }: Props) {
+export default function MesaKumite({ torneo, cat, comps, tatami, espejo, emergencia, avisoLlega, siguiente, onSiguiente }: Props) {
   const llave = cat.llave!
   const actual = combateActual(llave)
   const [terminado, setTerminado] = useState<Combate>() // último combate terminado, para mostrar el ganador
@@ -192,6 +195,20 @@ export default function MesaKumite({ torneo, cat, comps, tatami, espejo, siguien
               </select>
               <button className="mbtn" onClick={() => setPantalla(tatami, torneo.id, { espejo: !espejo })}>Espejo</button>
               <button className="mbtn rojo" onClick={pedirFin}>Terminar combate</button>
+              {!emergencia && (
+                <button
+                  className="mbtn"
+                  style={{ background: '#7f1d1d', borderColor: '#ef4444' }}
+                  title="Pausa el reloj y avisa al organizador que en este tatami hay una emergencia médica"
+                  onClick={() => {
+                    if (corriendo) void mutar((c) => ({ ...c, reloj: { ...c.reloj, corriendo: false } }))
+                    void setPantalla(tatami, torneo.id, { emergencia: Date.now() })
+                    log(torneo.id, tatami, cat.id, 'emergencia', `Tatami ${tatami}: emergencia médica (${cat.nombre})`)
+                  }}
+                >
+                  ✚ Emergencia médica
+                </button>
+              )}
             </>
           )}
           <span style={{ marginLeft: 'auto', fontSize: 13 }} className="muted">
@@ -199,6 +216,27 @@ export default function MesaKumite({ torneo, cat, comps, tatami, espejo, siguien
           </span>
         </div>
 
+        {emergencia && (
+          <div className="row" role="alert" style={{ marginTop: 10, padding: 10, border: '2px solid #ef4444', borderRadius: 8, background: 'rgba(220, 38, 38, 0.18)' }}>
+            <span style={{ fontWeight: 700, color: '#fca5a5' }}>
+              ✚ Emergencia médica avisada ({new Date(emergencia).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}).{' '}
+              {avisoLlega === 'nube'
+                ? 'El organizador la ve en su panel.'
+                : avisoLlega === 'local'
+                  ? 'Se ve solo en el panel de esta notebook (el torneo no usa la nube): avisá también en persona.'
+                  : 'Sin internet: el aviso no llega al organizador hasta que vuelva la conexión. Avisá en persona.'}
+            </span>
+            <button
+              className="mbtn verde"
+              onClick={() => {
+                void setPantalla(tatami, torneo.id, { emergencia: undefined })
+                log(torneo.id, tatami, cat.id, 'emergencia', `Tatami ${tatami}: emergencia médica resuelta`)
+              }}
+            >
+              Emergencia resuelta
+            </button>
+          </div>
+        )}
         {elegirGanador && !terminado && (
           <div className="row" style={{ marginTop: 10, padding: 10, border: '1px solid var(--gold-dark)', borderRadius: 8 }}>
             <span>Empate en puntos: definí el ganador.</span>

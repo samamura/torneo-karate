@@ -19,15 +19,18 @@ interface Props {
 
 /** Marcador de kumite con la estética de Kumite.html: shiro gris a la izquierda, aka rojo a la derecha. */
 export default function KumiteBoard({ combate, shiro, aka, logo, espejo, interactivo, flash, aviso, onSumar, onPenal, alto }: Props) {
-  const panel = (lado: Lado, c?: Competidor) => (
-    <div className={`kpanel ${lado}`}>
+  // Con espejo, Aka queda a la izquierda: el texto y las penalizaciones van siempre del lado de afuera.
+  const panel = (lado: Lado, c?: Competidor) => {
+    const der = (lado === 'aka') !== !!espejo
+    return (
+    <div className={`kpanel ${lado} ${der ? 'der' : 'izq'}`}>
       <div className="knombre">{c ? nombreCompleto(c) : lado === 'shiro' ? 'SHIRO' : 'AKA'}</div>
       <div className="kclub">{c?.club}</div>
       <div className="kpens">
         {PENALIZACIONES.map((p) => (
           <div className="kpen" key={p.clave}>
             <span className="kpen-lbl">{p.nombre.toUpperCase()}</span>
-            <div style={{ display: 'flex', gap: 5, flexDirection: lado === 'aka' ? 'row-reverse' : 'row' }}>
+            <div style={{ display: 'flex', gap: 5, flexDirection: der ? 'row-reverse' : 'row' }}>
               {combate.penal[lado][p.clave].map((on, i) => (
                 <button
                   key={i}
@@ -60,7 +63,8 @@ export default function KumiteBoard({ combate, shiro, aka, logo, espejo, interac
         {combate.puntos[lado]}
       </div>
     </div>
-  )
+    )
+  }
   const fin = combate.reloj.restante <= 0
   return (
     <div className={`kumite${espejo ? ' espejo' : ''}`} style={{ minHeight: alto }}>

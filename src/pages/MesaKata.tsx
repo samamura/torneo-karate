@@ -14,8 +14,7 @@ import {
   presentado,
   puestos,
   siguienteRonda,
-  validarNotas,
-} from '../logic/kata'
+  validarNotas, autoPunto } from '../logic/kata'
 import { log, mutarCategoria, mutarKata, setPantalla } from '../logic/mesa'
 import type { Calculo, Categoria, Competidor, Jueces, KataEstado, Torneo } from '../types'
 
@@ -273,7 +272,8 @@ function CargaNotas({ jueces, onPreview, onConfirmar, extra }: {
                 className={i === max ? 'xmax' : i === min ? 'xmin' : ''}
                 onChange={(e) => {
                   const nv = [...valores]
-                  nv[i] = e.target.value
+                  // Al escribir (no al borrar), «75» pasa a «7.5».
+                  nv[i] = e.target.value.length > v.length ? autoPunto(e.target.value) : e.target.value
                   setValores(nv)
                   setError('')
                   if (preview) {

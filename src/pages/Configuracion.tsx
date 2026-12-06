@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { Cargando, Topbar } from '../components/Comunes'
 import { db, uid } from '../db'
 import { useCategorias, useCompetidores, useTorneo } from '../hooks'
-import { MODALIDADES, VARIABLES, combinaciones, nombreCompleto } from '../logic/categorias'
+import { CINTURONES, MODALIDADES, VARIABLES, combinaciones, nombreCompleto } from '../logic/categorias'
+import { iniciarKata } from '../logic/kata'
 import { descargarPlantilla, leerExcel } from '../logic/excel'
 import { bloquear, hashClave, marcarDesbloqueado } from '../logic/clave'
 import { minutosEstimados } from '../logic/resultados'
@@ -246,7 +247,7 @@ function Reglamento({ t, guardar }: { t: Torneo; guardar: (c: Partial<Torneo>) =
           <span className="chip">Jogai ×4</span>
           <span className="chip">Atenai ×3</span>
         </div>
-        <div className="muted" style={{ fontSize: 13 }}>La duración se puede cambiar por categoría y desde la mesa.</div>
+        <div className="muted" style={{ fontSize: 13 }}>La duración se puede cambiar por categoría (paso 3) y desde la mesa.</div>
       </div>
       <div className="card stack">
         <div className="bb gold" style={{ fontSize: 22 }}>Kata</div>
@@ -261,7 +262,7 @@ function Reglamento({ t, guardar }: { t: Torneo; guardar: (c: Partial<Torneo>) =
           </div>
         </div>
         <ReglaKata jueces={t.kataJueces} />
-        <div className="muted" style={{ fontSize: 13 }}>Se puede cambiar por categoría en el paso 3.</div>
+        <div className="muted" style={{ fontSize: 13 }}>Los jueces y las rondas se pueden cambiar por categoría en el paso 3.</div>
         <RondasKata t={t} guardar={guardar} />
       </div>
     </div>
@@ -433,7 +434,7 @@ function Categorias({ t, cats, comps, guardar }: { t: Torneo; cats: Categoria[];
             <tr>
               <th>Categoría</th>
               <th>Modalidad</th>
-              <th>Jueces / duración</th>
+              <th>Reglas de la categoría</th>
               <th style={{ textAlign: 'right' }}>Competidores</th>
               <th />
             </tr>
@@ -451,6 +452,20 @@ function Categorias({ t, cats, comps, guardar }: { t: Torneo; cats: Categoria[];
 
 function FilaCategoria({ c, t, n }: { c: Categoria; t: Torneo; n: number }) {
   const upd = (cambios: Partial<Categoria>) => db.categorias.update(c.id, { ...cambios, actualizado: Date.now() })
+  const sinEmpezar = c.estado === 'pendiente'
+  const cortesTorneo = t.kataCortes ?? []
+  const cortes = c.kataCortes ?? cortesTorneo
+  // Si el orden de salida ya está generado y nadie compitió, se aplica enseguida.
+  const setCortes = (kataCortes: number[] | undefined) =>
+    upd({ kataCortes, ...(c.kata && c.kata.resultados.length === 0 && (c.kata.ronda ?? 0) === 0 ? { kata: iniciarKata(c.kata.orden, kataCortes ?? cortesTorneo) } : {}) })
+  // La duración nueva se aplica a los combates de la llave que todavía no empezaron.
+  const setDuracion = (s: number) =>
+    upd({
+      duracion: s,
+      ...(c.llave
+        ? { llave: { ...c.llave, combates: c.llave.combates.map((x) => (x.estado === 'pendiente' ? { ...x, reloj: { total: s, restante: s, corriendo: false } } : x)) } }
+        : {}),
+    })
   return (
     <tr>
       <td>
@@ -473,12 +488,40 @@ function FilaCategoria({ c, t, n }: { c: Categoria; t: Torneo; n: number }) {
       </td>
       <td>
         {c.modalidad === 'Kata' ? (
-          <select value={c.jueces ?? t.kataJueces} onChange={(e) => upd({ jueces: parseInt(e.target.value) as Jueces })} disabled={c.estado !== 'pendiente'}>
-            <option value={3}>3 jueces</option>
-            <option value={5}>5 jueces</option>
-          </select>
+          <div className="row" style={{ gap: 6 }}>
+            <select value={c.jueces ?? t.kataJueces} onChange={(e) => upd({ jueces: parseInt(e.target.value) as Jueces })} disabled={!sinEmpezar}>
+              <option value={3}>3 jueces</option>
+              <option value={5}>5 jueces</option>
+            </select>
+            <select
+              value={c.kataCortes ? String(c.kataCortes.length + 1) : 'torneo'}
+              disabled={!sinEmpezar}
+              aria-label="Rondas de la categoría"
+              onChange={(e) => setCortes(e.target.value === 'torneo' ? undefined : CORTES_POR_DEFECTO[parseInt(e.target.value)])}
+            >
+              <option value="torneo">Rondas como el torneo ({cortesTorneo.length + 1})</option>
+              {[1, 2, 3].map((r) => (
+                <option key={r} value={r}>{r === 1 ? '1 ronda' : `${r} rondas`}</option>
+              ))}
+            </select>
+            {c.kataCortes &&
+              cortes.map((k, i) => (
+                <label key={i} className="row" style={{ gap: 3, fontSize: 13 }} title={`Cuántos pasan a ${i + 1 === cortes.length ? 'la final' : `la ronda ${i + 2}`}`}>
+                  {i + 1 === cortes.length ? 'a la final' : `a ronda ${i + 2}`}:
+                  <input
+                    type="number"
+                    min={2}
+                    max={32}
+                    style={{ width: 52, padding: '2px 4px' }}
+                    value={k}
+                    disabled={!sinEmpezar}
+                    onChange={(e) => setCortes(cortes.map((x, j) => (j === i ? Math.max(2, Math.min(32, parseInt(e.target.value) || 2)) : x)))}
+                  />
+                </label>
+              ))}
+          </div>
         ) : (
-          <select value={c.duracion ?? t.kumiteDuracion} onChange={(e) => upd({ duracion: parseInt(e.target.value) })}>
+          <select value={c.duracion ?? t.kumiteDuracion} onChange={(e) => setDuracion(parseInt(e.target.value))} aria-label="Duración de los combates">
             {[...new Set([60, 90, 120, 180, t.kumiteDuracion, c.duracion ?? t.kumiteDuracion])].sort((a, b) => a - b).map((s) => (
               <option key={s} value={s}>
                 {Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}
@@ -665,7 +708,7 @@ function Competidores({ t, cats, comps }: { t: Torneo; cats: Categoria[]; comps:
             <option>Masculino</option>
           </select>
           <input placeholder="Peso (kg)" style={{ width: 90 }} value={form.peso} onChange={(e) => setForm({ ...form, peso: e.target.value })} />
-          <input placeholder="Graduación" style={{ width: 120 }} value={form.graduacion} onChange={(e) => setForm({ ...form, graduacion: e.target.value })} />
+          <SelectGraduacion value={form.graduacion} onChange={(graduacion) => setForm({ ...form, graduacion })} />
           <label className="row" style={{ gap: 4 }}>
             <input type="checkbox" checked={form.kata} onChange={(e) => setForm({ ...form, kata: e.target.checked })} /> Kata
           </label>
@@ -716,6 +759,19 @@ function Competidores({ t, cats, comps }: { t: Torneo; cats: Categoria[]; comps:
   )
 }
 
+function SelectGraduacion({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  // Si vino del Excel con un valor que no es un color de la lista, se conserva.
+  const opciones = value && !CINTURONES.includes(value) ? [...CINTURONES, value] : CINTURONES
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Graduación">
+      <option value="">Graduación</option>
+      {opciones.map((g) => (
+        <option key={g}>{g}</option>
+      ))}
+    </select>
+  )
+}
+
 function EditarCompetidor({ c, t }: { c: Competidor; t: Torneo }) {
   const [abierto, setAbierto] = useState(false)
   const [f, setF] = useState({ fechaNac: c.fechaNac ?? '', sexo: c.sexo ?? '', peso: c.peso?.toString() ?? '', graduacion: c.graduacion ?? '', club: c.club })
@@ -735,7 +791,7 @@ function EditarCompetidor({ c, t }: { c: Competidor; t: Torneo }) {
         <option>Masculino</option>
       </select>
       <input style={{ width: 70 }} placeholder="Peso" value={f.peso} onChange={(e) => setF({ ...f, peso: e.target.value })} />
-      <input style={{ width: 100 }} placeholder="Graduación" value={f.graduacion} onChange={(e) => setF({ ...f, graduacion: e.target.value })} />
+      <SelectGraduacion value={f.graduacion} onChange={(graduacion) => setF({ ...f, graduacion })} />
       <button
         className="btn btn-sm btn-gold"
         onClick={async () => {

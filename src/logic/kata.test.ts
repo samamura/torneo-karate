@@ -14,6 +14,7 @@ import {
   presentado,
   puestos,
   validarNotas,
+  autoPunto,
 } from './kata'
 import type { Jueces, KataEstado } from '../types'
 
@@ -203,5 +204,21 @@ describe('varias rondas', () => {
     const e = correr(['a', 'b', 'c'], [n(8), n(9), n(7)], 5, iniciarKata(['a', 'b', 'c'], [8]))
     expect(e.fase).toBe('podio')
     expect(nombreRondaKata(e)).toBe('')
+  })
+})
+
+describe('punto automático en las notas', () => {
+  it('pone el punto al escribir dos números', () => {
+    expect(autoPunto('7')).toBe('7')
+    expect(autoPunto('75')).toBe('7.5')
+    expect(autoPunto('82')).toBe('8.2')
+    expect(autoPunto('10')).toBe('10')
+    expect(autoPunto('100')).toBe('10.0')
+    expect(autoPunto('755')).toBe('7.55')
+  })
+  it('respeta lo que se escribió con punto o coma', () => {
+    expect(autoPunto('7.')).toBe('7.')
+    expect(autoPunto('7,5')).toBe('7,5')
+    expect(autoPunto('')).toBe('')
   })
 })
