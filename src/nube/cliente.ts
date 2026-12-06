@@ -3,9 +3,25 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const clave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-/** Cliente de Supabase, o null si la app se compiló sin nube (funciona solo local). */
-export const supabase: SupabaseClient | null =
-  url && clave ? createClient(url, clave, { auth: { persistSession: true, autoRefreshToken: true } }) : null
+/**
+ * Cliente de Supabase, o null si la app se compiló sin nube (funciona solo local).
+ * Si las variables están mal cargadas, la app sigue andando sin nube en vez de romperse.
+ */
+export const supabase: SupabaseClient | null = crear()
+
+function crear(): SupabaseClient | null {
+  if (!url || !clave) return null
+  if (!/^https:\/\/[^\s]+$/.test(url)) {
+    console.warn('VITE_SUPABASE_URL no es una dirección https: la nube queda desactivada.')
+    return null
+  }
+  try {
+    return createClient(url, clave, { auth: { persistSession: true, autoRefreshToken: true } })
+  } catch (e) {
+    console.warn('No se pudo configurar la nube:', e)
+    return null
+  }
+}
 
 export const hayNube = supabase !== null
 
