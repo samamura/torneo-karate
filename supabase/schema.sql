@@ -58,6 +58,22 @@ create table if not exists public.pantallas_publicas (
   primary key (torneo_id, tatami)
 );
 
+-- Historial: copia de cada fila antes de cambiarla o borrarla, para poder recuperarla.
+-- Sin referencia a torneos: así sobrevive aunque se borre el torneo.
+create table if not exists public.historial (
+  id bigint generated always as identity primary key,
+  torneo_id text not null,
+  tabla text not null,
+  fila_id text not null,
+  version bigint not null,
+  datos jsonb not null,
+  borrado boolean not null default false,
+  quien uuid default auth.uid(),
+  cuando timestamptz not null default now()
+);
+create index if not exists historial_fila on public.historial (tabla, fila_id, cuando desc);
+create index if not exists historial_torneo on public.historial (torneo_id, cuando desc);
+
 -- ───────── Reglas automáticas ─────────
 
 -- Pantalla del público: gana la escritura más reciente (solo la escribe la mesa abierta).
@@ -95,6 +111,33 @@ drop trigger if exists categorias_mas_nuevo on public.categorias;
 drop trigger if exists competidores_mas_nuevo on public.competidores;
 drop trigger if exists pantallas_mas_nuevo on public.pantallas_publicas;
 create trigger pantallas_mas_nuevo before update on public.pantallas_publicas for each row execute function public.solo_si_es_mas_nuevo();
+
+-- Guarda en el historial la versión anterior de la fila. Mientras una mesa carga un
+-- combate la fila cambia cada pocos segundos: para no llenar la base se guarda como
+-- mucho una copia cada 30 segundos por fila. Las bajas se guardan siempre.
+-- Para limpiar lo viejo: delete from public.historial where cuando < now() - interval '90 days';
+create or replace function public.guardar_historial() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' then
+    if old.datos is not distinct from new.datos then
+      return null;
+    end if;
+    if exists (select 1 from public.historial h
+               where h.tabla = tg_table_name and h.fila_id = old.id and h.cuando > now() - interval '30 seconds') then
+      return null;
+    end if;
+  end if;
+  insert into public.historial (torneo_id, tabla, fila_id, version, datos, borrado)
+  values (coalesce(to_jsonb(old) ->> 'torneo_id', old.id), tg_table_name, old.id, old.version, old.datos, tg_op = 'DELETE');
+  return null;
+end $$;
+
+drop trigger if exists torneos_historial on public.torneos;
+create trigger torneos_historial after update on public.torneos for each row execute function public.guardar_historial();
+drop trigger if exists categorias_historial on public.categorias;
+create trigger categorias_historial after update or delete on public.categorias for each row execute function public.guardar_historial();
+drop trigger if exists competidores_historial on public.competidores;
+create trigger competidores_historial after update or delete on public.competidores for each row execute function public.guardar_historial();
 
 -- ───────── Acceso ─────────
 
@@ -211,6 +254,7 @@ end $$;
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.torneos, public.categorias, public.competidores, public.pantallas_publicas to authenticated;
 grant select on public.miembros to authenticated;
+grant select on public.historial to authenticated;
 grant select on public.pantallas_publicas to anon;
 
 grant execute on function public.unirse(text, text) to authenticated;
@@ -226,6 +270,7 @@ alter table public.miembros enable row level security;
 alter table public.categorias enable row level security;
 alter table public.competidores enable row level security;
 alter table public.pantallas_publicas enable row level security;
+alter table public.historial enable row level security;
 
 drop policy if exists torneos_leer on public.torneos;
 create policy torneos_leer on public.torneos for select to authenticated using (public.es_miembro(id));
@@ -241,6 +286,10 @@ drop policy if exists categorias_todo on public.categorias;
 create policy categorias_todo on public.categorias for all to authenticated using (public.es_miembro(torneo_id)) with check (public.es_miembro(torneo_id));
 drop policy if exists competidores_todo on public.competidores;
 create policy competidores_todo on public.competidores for all to authenticated using (public.es_miembro(torneo_id)) with check (public.es_miembro(torneo_id));
+
+-- El historial solo se lee: lo escribe la base sola (guardar_historial).
+drop policy if exists historial_leer on public.historial;
+create policy historial_leer on public.historial for select to authenticated using (public.es_miembro(torneo_id));
 
 drop policy if exists pantallas_leer on public.pantallas_publicas;
 create policy pantallas_leer on public.pantallas_publicas for select to anon, authenticated using (true);

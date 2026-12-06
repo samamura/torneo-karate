@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Cargando, Metrica, Topbar } from '../components/Comunes'
 import { db } from '../db'
@@ -15,6 +15,8 @@ import { recalcular } from '../logic/kumite'
 import { VistaLlave } from './MesaKumite'
 import { TarjetaNube, linkPantalla } from '../components/Nube'
 import { estaEnNube } from '../nube/salida'
+import { pedirPersistencia, reintentarPersistencia } from '../logic/persistencia'
+import { Borrados, VersionesCategoria } from '../components/Historial'
 import type { Categoria, Competidor, Torneo } from '../types'
 
 export default function Panel() {
@@ -27,6 +29,8 @@ export default function Panel() {
   const [detalle, setDetalle] = useState<string>()
   const [msg, setMsg] = useState<{ ok: boolean; texto: string }>()
   const archivo = useRef<HTMLInputElement>(null)
+  const [persistente, setPersistente] = useState<boolean>()
+  useEffect(() => void pedirPersistencia().then(setPersistente), [])
   if (!torneo || !cats || !comps) return <Cargando />
 
   const porId = new Map(comps.map((c) => [c.id, c]))
@@ -154,6 +158,13 @@ export default function Panel() {
             <div className="card">
               <span className="lbl">Alertas</span>
               <div className="stack" style={{ gap: 6, fontSize: 14 }}>
+                {persistente === false && (
+                  <div className="warn">
+                    ⚠ El navegador podría borrar los datos de esta notebook si se queda sin espacio en el disco. Instalá la app (botón de instalar en la barra de direcciones) y{' '}
+                    <button className="btn btn-sm" onClick={() => void reintentarPersistencia().then(setPersistente)}>volvé a pedir permiso</button>
+                    . Mientras tanto, exportá un respaldo de vez en cuando.
+                  </div>
+                )}
                 {sinLlave.length > 0 && <div className="warn">⚠ {sinLlave.length} categorías sin llave: generalas en Configurar → paso 5.</div>}
                 {solitarias.map((c) => <div key={c.id} className="muted">● {c.nombre} tiene 1 competidor: conviene fusionarla.</div>)}
                 {sinCategoria.length > 0 && <div className="warn">⚠ {sinCategoria.length} competidores sin categoría.</div>}
@@ -162,7 +173,7 @@ export default function Panel() {
                 ))}
                 {correcciones.map((e) => <div key={e.id} className="muted">✎ {hora(e.t)} · {e.detalle}</div>)}
                 {conflictos.map((e) => <div key={e.id} className="warn">⇄ {hora(e.t)} · {e.detalle}</div>)}
-                {sinLlave.length + solitarias.length + sinCategoria.length + correcciones.length + conflictos.length === 0 && <div className="ok">Sin alertas.</div>}
+                {sinLlave.length + solitarias.length + sinCategoria.length + correcciones.length + conflictos.length === 0 && persistente !== false && <div className="ok">Sin alertas.</div>}
               </div>
             </div>
             <div className="card">
@@ -191,6 +202,7 @@ export default function Panel() {
         </div>
 
         {detalle && <DetalleCategoria cat={cats.find((c) => c.id === detalle)!} torneo={torneo} nombre={nombre} />}
+        {estaEnNube(torneo.id) && <Borrados torneoId={torneo.id} />}
       </div>
     </>
   )
@@ -325,6 +337,7 @@ function DetalleCategoria({ cat, torneo, nombre }: { cat: Categoria; torneo: Tor
           </tbody>
         </table>
       )}
+      {estaEnNube(torneo.id) && <VersionesCategoria cat={cat} />}
     </div>
   )
 }

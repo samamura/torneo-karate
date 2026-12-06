@@ -14,8 +14,10 @@ import Llaves from './pages/Llaves'
 import { ConClave } from './components/Clave'
 import PublicaNube from './pages/PublicaNube'
 import { iniciarNube } from './nube/sync'
+import { pedirPersistencia } from './logic/persistencia'
 
 iniciarNube()
+void pedirPersistencia()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
