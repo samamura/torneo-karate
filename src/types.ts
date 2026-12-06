@@ -23,8 +23,11 @@ export interface Torneo {
   kataCortes?: number[]
   /** SHA-256 de la contraseña para abrir el torneo (panel, configuración y mesas). */
   claveHash?: string
+  /** Código para que las mesas se unan al torneo en la nube. */
+  codigoNube?: string
   variables: Record<VariableClave, VariableConfig>
   creado: number
+  actualizado?: number // última modificación (para sincronizar)
 }
 
 export type EstadoCategoria = 'pendiente' | 'en_curso' | 'terminada'
@@ -63,6 +66,7 @@ export interface Competidor {
   modalidades: Modalidad[]
   categoriaIds: string[]
   asignacionManual?: string[] // categorías elegidas a mano (fusiones, correcciones)
+  actualizado?: number // última modificación (para sincronizar)
 }
 
 /* ───────────── Kumite ───────────── */

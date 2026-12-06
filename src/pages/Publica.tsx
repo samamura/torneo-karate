@@ -7,6 +7,7 @@ import { db } from '../db'
 import { useMapaCompetidores, useTorneo } from '../hooks'
 import { nombreCompleto } from '../logic/categorias'
 import { combateActual, podioKumite } from '../logic/kumite'
+import type { Categoria, Competidor, Pantalla, Torneo } from '../types'
 import { clasificados, competidorEnDesempate, nombreRondaKata, puestos } from '../logic/kata'
 
 /** Pantalla del público: se abre en una segunda ventana (TV o proyector) y se actualiza sola. */
@@ -17,6 +18,19 @@ export default function Publica() {
   const comps = useMapaCompetidores(id)
   const pantalla = useLiveQuery(() => db.pantallas.get(tatami), [tatami])
   const cat = useLiveQuery(() => (pantalla?.categoriaId ? db.categorias.get(pantalla.categoriaId) : undefined), [pantalla?.categoriaId])
+  return <PublicaVista torneo={torneo} tatami={tatami} pantalla={pantalla?.torneoId === id ? pantalla : undefined} cat={cat} comps={comps} />
+}
+
+export type TorneoPublico = Pick<Torneo, 'nombre' | 'logoDojo' | 'logoTorneo'>
+
+/** Lo que se ve en el TV. Los datos vienen de esta notebook o, por link, de la nube. */
+export function PublicaVista({ torneo, tatami, pantalla, cat, comps }: {
+  torneo?: TorneoPublico
+  tatami: number
+  pantalla?: Pantalla
+  cat?: Categoria
+  comps: Map<string, Competidor>
+}) {
   const nombre = (cid?: string) => nombreCompleto(cid ? comps.get(cid) : undefined)
 
   const espera = (
@@ -29,7 +43,7 @@ export default function Publica() {
       <div className="bb muted" style={{ fontSize: '5vh' }}>Tatami {tatami}</div>
     </div>
   )
-  if (!torneo || !pantalla || pantalla.torneoId !== id || !cat) return espera
+  if (!torneo || !pantalla || !cat) return espera
 
   const barra = (etiqueta: string, centro: string) => (
     <div className="topbar">

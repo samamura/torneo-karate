@@ -23,6 +23,21 @@ Desde el navegador (Chrome o Edge), con la versión de `npm run preview` o publi
 3. **Mesa** (`Abrir mesa` en cada tatami): marcador de kumite o carga de kata. `Abrir pantalla del público` abre una segunda ventana para el TV o proyector.
 4. **Varias notebooks sin internet**: el organizador usa «Exportar paquete para mesas»; cada mesa lo abre con «Importar paquete». Al terminar, cada mesa usa «Exportar resultados» y el organizador «Importar resultados de una mesa». Cada categoría tiene un solo tatami dueño, así no hay conflictos.
 
+## Nube (opcional)
+
+Con la nube, todas las notebooks del torneo se sincronizan en vivo y la pantalla del público se puede abrir por link en cualquier TV, tablet o celular. Si se corta internet se sigue trabajando: todo queda guardado en la notebook y se sube al volver.
+
+1. Crear un proyecto gratis en [supabase.com](https://supabase.com).
+2. **SQL Editor → New query**: pegar `supabase/schema.sql` y **Run** (se puede volver a correr cuando cambie).
+3. **Authentication → Sign In / Providers**: activar **Allow anonymous sign-ins**.
+4. Copiar la **Project URL** (botón **Connect**) y la **Publishable key** (**Project Settings → API Keys**; sirve también la `anon` de *Legacy API keys*). Nunca la *secret* / *service_role*:
+   - en local, en `.env.local` (ver `.env.example`);
+   - en Vercel, en **Settings → Environment Variables** (`VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`), y volver a publicar.
+
+Uso: el organizador pone la contraseña del torneo (paso 1) y en el panel toca **Activar nube**; aparece un código de 6 letras. En cada mesa: **Inicio → Unirse con código**, con ese código y la contraseña. El link de la pantalla del público está en «Copiar link» (panel) y «Copiar link de pantalla» (mesa).
+
+Cómo funciona: cada notebook escribe primero en su base local y anota el cambio en una cola (`src/nube/salida.ts`); `src/nube/sync.ts` la sube, baja el torneo al conectarse y recibe los cambios en vivo. Gana la versión más reciente de cada fila y lo que todavía no se subió nunca se pisa. Cada notebook entra con una sesión anónima; solo quien se unió con código y contraseña lee o escribe el torneo (reglas en `supabase/schema.sql`). La pantalla pública solo recibe nombres, dojos y puntajes.
+
 ## Reglas (portadas de las herramientas anteriores)
 
 - **Kumite**: puntos simples (clic +1, clic derecho −1), penalizaciones mubobi ×3, jogai ×4, atenai ×3. Espacio = reloj, Ctrl+Z = deshacer, Backspace pide confirmación para reiniciar. Empate: hantei. Podio con dos terceros.
@@ -40,5 +55,4 @@ Desde el navegador (Chrome o Edge), con la versión de `npm run preview` o publi
 
 ## Pendiente (etapa 2)
 
-- Sincronización con la nube (por ejemplo Supabase) para ver todos los tatamis en vivo sin pasar archivos.
 - Repechaje en kumite (no estaba en las herramientas anteriores).

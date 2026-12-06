@@ -9,6 +9,8 @@ import { setPantalla } from '../logic/mesa'
 import { exportarPaquete } from '../logic/torneo'
 import MesaKata from './MesaKata'
 import MesaKumite from './MesaKumite'
+import { PillConexion, linkPantalla } from '../components/Nube'
+import { estaEnNube } from '../nube/salida'
 
 export default function Mesa() {
   const { id, tatami: tStr } = useParams()
@@ -61,7 +63,12 @@ export default function Mesa() {
           <button className="btn btn-sm" onClick={() => exportarPaquete(torneo.id, tatami)} title="Para llevar los resultados a la notebook del organizador">
             Exportar resultados
           </button>
-          <span className={`pill ${enLinea ? 'pill-ok' : 'pill-warn'}`}>{enLinea ? 'En línea · guardado en esta notebook' : 'Sin conexión · guardado en esta notebook'}</span>
+          {estaEnNube(torneo.id) && (
+            <button className="btn btn-sm" title="Para abrir la pantalla del público en cualquier TV, tablet o celular con internet" onClick={() => void navigator.clipboard.writeText(linkPantalla(torneo.id, tatami)).then(() => alert(`Link copiado:\n${linkPantalla(torneo.id, tatami)}`))}>
+              Copiar link de pantalla
+            </button>
+          )}
+          <PillConexion torneoId={torneo.id} enLinea={enLinea} />
         </div>
       </div>
 

@@ -35,9 +35,12 @@ export async function mutarKata(catId: string, fn: (k: KataEstado) => KataEstado
 }
 
 export async function setPantalla(tatami: number, torneoId: string, cambios: Partial<Pantalla>) {
-  const actual = await db.pantallas.get(tatami)
-  const base: Pantalla = actual && actual.torneoId === torneoId ? actual : { tatami, torneoId, espejo: false, actualizado: 0 }
-  await db.pantallas.put({ ...base, ...cambios, actualizado: Date.now() })
+  // En una transacción: si dos partes de la mesa escriben a la vez, la segunda ve lo que guardó la primera.
+  await db.transaction('rw', db.pantallas, async () => {
+    const actual = await db.pantallas.get(tatami)
+    const base: Pantalla = actual && actual.torneoId === torneoId ? actual : { tatami, torneoId, espejo: false, actualizado: 0 }
+    await db.pantallas.put({ ...base, ...cambios, actualizado: Date.now() })
+  })
 }
 
 export function log(torneoId: string, tatami: number, categoriaId: string, tipo: string, detalle: string) {

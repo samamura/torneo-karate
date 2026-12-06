@@ -13,6 +13,8 @@ import { avance, medallero, minutosEstimados, podioCategoria } from '../logic/re
 import { exportarPaquete, importarPaquete } from '../logic/torneo'
 import { recalcular } from '../logic/kumite'
 import { VistaLlave } from './MesaKumite'
+import { TarjetaNube, linkPantalla } from '../components/Nube'
+import { estaEnNube } from '../nube/salida'
 import type { Categoria, Competidor, Torneo } from '../types'
 
 export default function Panel() {
@@ -69,6 +71,8 @@ export default function Panel() {
           </div>
         </div>
         {msg && <div className={msg.ok ? 'ok' : 'err'}>{msg.texto}</div>}
+
+        <TarjetaNube torneo={torneo} />
 
         <div className="grid4">
           <Metrica titulo="Categorías" valor={`${terminadas} / ${conComp.length}`} nota="terminadas" color="var(--gold-light)" />
@@ -245,6 +249,11 @@ function TarjetaTatami({ n, torneo, cats, nombre, importado, asignando, onAsigna
           ) : (
             <>
               <button className="btn btn-sm" onClick={() => window.open(`/t/${torneo.id}/pantalla/${n}`, `publico-${n}`, 'popup,width=1280,height=720')}>Pantalla</button>
+              {estaEnNube(torneo.id) && (
+                <button className="btn btn-sm" title="Para abrir la pantalla del público en cualquier TV, tablet o celular con internet" onClick={() => void navigator.clipboard.writeText(linkPantalla(torneo.id, n)).then(() => alert(`Link copiado:\n${linkPantalla(torneo.id, n)}`))}>
+                  Copiar link
+                </button>
+              )}
               <Link className="btn btn-gold btn-sm" to={`/t/${torneo.id}/mesa/${n}`}>Abrir mesa</Link>
             </>
           )}

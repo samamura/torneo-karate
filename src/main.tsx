@@ -12,6 +12,10 @@ import Mesa from './pages/Mesa'
 import Publica from './pages/Publica'
 import Llaves from './pages/Llaves'
 import { ConClave } from './components/Clave'
+import PublicaNube from './pages/PublicaNube'
+import { iniciarNube } from './nube/sync'
+
+iniciarNube()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,6 +28,7 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/t/:id/llaves" element={<ConClave><Llaves /></ConClave>} />
         <Route path="/t/:id/mesa/:tatami" element={<ConClave><Mesa /></ConClave>} />
         <Route path="/t/:id/pantalla/:tatami" element={<Publica />} />
+        <Route path="/vivo/:id/:tatami" element={<PublicaNube />} />
         <Route path="*" element={<Inicio />} />
       </Routes>
     </BrowserRouter>

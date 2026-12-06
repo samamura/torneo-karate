@@ -1,10 +1,11 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Transaction } from 'dexie'
+import { anotar, type TablaSync } from './nube/salida'
 import type { Categoria, Competidor, Evento, Pantalla, Torneo } from './types'
 
 /**
  * Base local en el navegador (IndexedDB). Todo se guarda en la notebook, así
- * la app funciona sin internet. La tabla `eventos` registra cada acción y
- * será la base de la sincronización con la nube en la segunda etapa.
+ * la app funciona sin internet. Si el torneo usa la nube, cada cambio queda
+ * anotado para subirlo (ver `nube/`).
  */
 export const db = new Dexie('torneo-karate') as Dexie & {
   torneos: EntityTable<Torneo, 'id'>
@@ -21,6 +22,40 @@ db.version(1).stores({
   pantallas: 'tatami',
   eventos: '++id, torneoId, t',
 })
+
+/* ───────── Seguimiento de cambios para la nube ───────── */
+
+/** Las escrituras que vienen de la nube marcan su transacción para no volver a subirse. */
+export function esRemota(trans: Transaction): boolean {
+  return !!(trans as Transaction & { remota?: boolean }).remota
+}
+
+export function marcarRemota() {
+  const t = Dexie.currentTransaction as (Transaction & { remota?: boolean }) | null
+  if (t) t.remota = true
+}
+
+function seguir<T extends { id: string }>(tabla: TablaSync, torneoDe: (o: T) => string) {
+  const t = db.table<T, string>(tabla)
+  t.hook('creating', function (_k, obj, trans) {
+    if (esRemota(trans)) return
+    ;(obj as T & { actualizado?: number }).actualizado ??= Date.now()
+    anotar({ tabla, id: obj.id, torneoId: torneoDe(obj) })
+  })
+  t.hook('updating', function (_mods, _k, obj, trans) {
+    if (esRemota(trans)) return
+    anotar({ tabla, id: obj.id, torneoId: torneoDe(obj) })
+    return { actualizado: Date.now() }
+  })
+  t.hook('deleting', function (_k, obj, trans) {
+    if (esRemota(trans)) return
+    anotar({ tabla, id: obj.id, torneoId: torneoDe(obj), borrar: true })
+  })
+}
+
+seguir<Torneo>('torneos', (o) => o.id)
+seguir<Categoria>('categorias', (o) => o.torneoId)
+seguir<Competidor>('competidores', (o) => o.torneoId)
 
 export const uid = () => crypto.randomUUID()
 
