@@ -275,13 +275,33 @@ async function publicarPantalla(d: DatosPantallaPublica) {
     // Se reintenta con el estado más reciente, nunca con uno viejo.
     setTimeout(() => {
       const ultimo = pantallaUltimoDato.get(clave)
-      if (ultimo && navigator.onLine) void publicarPantalla(ultimo)
+      if (ultimo && navigator.onLine && mesasAbiertas.has(clave)) void publicarPantalla(ultimo)
     }, 3000)
   } finally {
     pantallaEnVuelo.delete(clave)
     const sig = pantallaEnEspera.get(clave)
     pantallaEnEspera.delete(clave)
     if (sig) void publicarPantalla(sig)
+  }
+}
+
+/**
+ * Solo publica la notebook que tiene la mesa abierta: otra notebook puede tener una
+ * copia vieja de la pantalla de ese tatami y no debe pisar la de la mesa real.
+ */
+const mesasAbiertas = new Map<string, number>()
+let ultimaLista: DatosPantallaPublica[] = []
+const claveMesa = (torneoId: string, tatami: number) => `${torneoId}:${tatami}`
+
+export function abrirMesa(torneoId: string, tatami: number): () => void {
+  const k = claveMesa(torneoId, tatami)
+  mesasAbiertas.set(k, (mesasAbiertas.get(k) ?? 0) + 1)
+  const d = ultimaLista.find((x) => claveMesa(x.pantalla.torneoId, x.pantalla.tatami) === k)
+  if (d && supabase && estaEnNube(torneoId) && navigator.onLine) void publicarPantalla(d)
+  return () => {
+    const n = (mesasAbiertas.get(k) ?? 1) - 1
+    if (n <= 0) mesasAbiertas.delete(k)
+    else mesasAbiertas.set(k, n)
   }
 }
 
@@ -296,7 +316,11 @@ function seguirPantallas(): Subscription {
       }),
     )
   }).subscribe((lista) => {
-    for (const d of lista) if (estaEnNube(d.pantalla.torneoId) && navigator.onLine) void publicarPantalla(d)
+    ultimaLista = lista
+    for (const d of lista) {
+      const abierta = mesasAbiertas.has(claveMesa(d.pantalla.torneoId, d.pantalla.tatami))
+      if (abierta && estaEnNube(d.pantalla.torneoId) && navigator.onLine) void publicarPantalla(d)
+    }
   })
 }
 

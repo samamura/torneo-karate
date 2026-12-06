@@ -11,6 +11,7 @@ import MesaKata from './MesaKata'
 import MesaKumite from './MesaKumite'
 import { PillConexion, linkPantalla } from '../components/Nube'
 import { estaEnNube } from '../nube/salida'
+import { abrirMesa } from '../nube/sync'
 
 export default function Mesa() {
   const { id, tatami: tStr } = useParams()
@@ -29,6 +30,9 @@ export default function Mesa() {
   const porDefecto = jugables.find((c) => c.estado === 'en_curso') ?? jugables.find((c) => c.estado === 'pendiente') ?? jugables[0]
   const cat = jugables.find((c) => c.id === elegida) ?? porDefecto
   const siguiente = jugables.find((c) => c.estado !== 'terminada' && c.id !== cat?.id)
+
+  // Esta ventana es la mesa del tatami: es la que publica la pantalla del público por link.
+  useEffect(() => (id ? abrirMesa(id, tatami) : undefined), [id, tatami])
 
   useEffect(() => {
     if (id && cat) void setPantalla(tatami, id, { categoriaId: cat.id, kataPreview: undefined, hanteiVotos: undefined, aviso: undefined })
