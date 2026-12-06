@@ -12,6 +12,8 @@ import MesaKumite from './MesaKumite'
 import { PillConexion, linkPantalla } from '../components/Nube'
 import { estaEnNube } from '../nube/salida'
 import { abrirMesa } from '../nube/sync'
+import { anunciar, avisosMesa, miNotebook, miVentana, usePresentes } from '../nube/presencia'
+import { textoAviso } from '../nube/avisos'
 
 export default function Mesa() {
   const { id, tatami: tStr } = useParams()
@@ -33,6 +35,12 @@ export default function Mesa() {
 
   // Esta ventana es la mesa del tatami: es la que publica la pantalla del público por link.
   useEffect(() => (id ? abrirMesa(id, tatami) : undefined), [id, tatami])
+
+  // Avisar si este tatami (o esta categoría) está abierto en otro lugar a la vez.
+  const enNube = !!id && estaEnNube(id)
+  useEffect(() => (id && enNube ? anunciar(id, tatami, cat?.id) : undefined), [id, enNube, tatami, cat?.id])
+  const presentes = usePresentes(enNube ? id : undefined)
+  const avisos = avisosMesa({ ventana: miVentana, notebook: miNotebook, tatami, categoriaId: cat?.id }, presentes)
 
   useEffect(() => {
     if (id && cat) void setPantalla(tatami, id, { categoriaId: cat.id, kataPreview: undefined, hanteiVotos: undefined, aviso: undefined })
@@ -75,6 +83,12 @@ export default function Mesa() {
           <PillConexion torneoId={torneo.id} enLinea={enLinea} />
         </div>
       </div>
+
+      {avisos.map((a, i) => (
+        <div key={i} role="alert" className="no-print" style={{ padding: '8px 14px', background: 'rgba(220, 38, 38, 0.18)', borderBottom: '1px solid rgba(220, 38, 38, 0.5)', color: '#fca5a5', fontWeight: 700, fontSize: 15 }}>
+          ⚠ {textoAviso(a, tatami, cat?.nombre)}
+        </div>
+      ))}
 
       {!cat && (
         <div className="page stack" style={{ alignItems: 'center', textAlign: 'center', paddingTop: 60 }}>

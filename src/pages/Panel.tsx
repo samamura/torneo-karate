@@ -17,6 +17,7 @@ import { TarjetaNube, linkPantalla } from '../components/Nube'
 import { estaEnNube } from '../nube/salida'
 import { pedirPersistencia, reintentarPersistencia } from '../logic/persistencia'
 import { Borrados, VersionesCategoria } from '../components/Historial'
+import { abiertasPorTatami, escuchar, usePresentes, type Presente } from '../nube/presencia'
 import type { Categoria, Competidor, Torneo } from '../types'
 
 export default function Panel() {
@@ -31,6 +32,9 @@ export default function Panel() {
   const archivo = useRef<HTMLInputElement>(null)
   const [persistente, setPersistente] = useState<boolean>()
   useEffect(() => void pedirPersistencia().then(setPersistente), [])
+  const enNube = !!id && estaEnNube(id)
+  useEffect(() => (id && enNube ? escuchar(id) : undefined), [id, enNube])
+  const abiertas = abiertasPorTatami(usePresentes(enNube ? id : undefined))
   if (!torneo || !cats || !comps) return <Cargando />
 
   const porId = new Map(comps.map((c) => [c.id, c]))
@@ -45,6 +49,7 @@ export default function Panel() {
   const correcciones = (eventos ?? []).filter((e) => e.tipo === 'correccion').slice(0, 3)
   const importaciones = (eventos ?? []).filter((e) => e.tipo === 'importar')
   const conflictos = (eventos ?? []).filter((e) => e.tipo === 'conflicto').slice(0, 3)
+  const duplicadas = [...abiertas].filter(([, v]) => v.length > 1).map(([n]) => n)
   const restanteMin = conComp.filter((c) => c.estado !== 'terminada').reduce((s, c) => s + minutosEstimados(c, torneo, cuenta(c.id)), 0)
   const tatamis = Array.from({ length: torneo.tatamis }, (_, i) => i + 1)
   const med = medallero(cats, comps)
@@ -96,6 +101,7 @@ export default function Panel() {
               cats={conComp.filter((c) => c.tatami === n)}
               nombre={nombre}
               importado={importaciones.find((e) => e.detalle.includes(`tatami ${n}:`))?.t}
+              abiertas={enNube ? (abiertas.get(n) ?? []) : undefined}
               asignando={sel}
               onAsignar={async () => {
                 if (!sel) return
@@ -173,7 +179,8 @@ export default function Panel() {
                 ))}
                 {correcciones.map((e) => <div key={e.id} className="muted">✎ {hora(e.t)} · {e.detalle}</div>)}
                 {conflictos.map((e) => <div key={e.id} className="warn">⇄ {hora(e.t)} · {e.detalle}</div>)}
-                {sinLlave.length + solitarias.length + sinCategoria.length + correcciones.length + conflictos.length === 0 && persistente !== false && <div className="ok">Sin alertas.</div>}
+                {duplicadas.map((n) => <div key={n} className="err">⚠ El tatami {n} está abierto en {abiertas.get(n)!.length} lugares a la vez: los resultados se pueden mezclar.</div>)}
+                {sinLlave.length + solitarias.length + sinCategoria.length + correcciones.length + conflictos.length + duplicadas.length === 0 && persistente !== false && <div className="ok">Sin alertas.</div>}
               </div>
             </div>
             <div className="card">
@@ -210,12 +217,14 @@ export default function Panel() {
 
 const hora = (t: number) => new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
-function TarjetaTatami({ n, torneo, cats, nombre, importado, asignando, onAsignar }: {
+function TarjetaTatami({ n, torneo, cats, nombre, importado, abiertas, asignando, onAsignar }: {
   n: number
   torneo: Torneo
   cats: Categoria[]
   nombre: (id?: string) => string
   importado?: number
+  abiertas?: Presente[] // con nube: ventanas que tienen abierta esta mesa
+
   asignando?: string
   onAsignar: () => void
 }) {
@@ -238,7 +247,13 @@ function TarjetaTatami({ n, torneo, cats, nombre, importado, asignando, onAsigna
     <div className="card">
       <div className="between">
         <span className="bb gold" style={{ fontSize: 24 }}>Tatami {n}</span>
-        <span className={`pill ${importado ? 'pill-ok' : 'pill-muted'}`}>{importado ? `Importado ${hora(importado)}` : 'En esta notebook'}</span>
+        {abiertas ? (
+          <span className={`pill ${abiertas.length > 1 ? 'pill-warn' : abiertas.length ? 'pill-ok' : 'pill-muted'}`}>
+            {abiertas.length > 1 ? `⚠ Abierta en ${abiertas.length} lugares` : abiertas.length ? 'Mesa abierta' : 'Mesa cerrada'}
+          </span>
+        ) : (
+          <span className={`pill ${importado ? 'pill-ok' : 'pill-muted'}`}>{importado ? `Importado ${hora(importado)}` : 'En esta notebook'}</span>
+        )}
       </div>
       {actual ? (
         <>
