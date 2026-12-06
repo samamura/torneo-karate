@@ -55,8 +55,8 @@ describe('reglas de categorías', () => {
 describe('importación de Excel', () => {
   it('lee la plantilla con fechas, comas decimales y modalidades', async () => {
     const ws = XLSX.utils.aoa_to_sheet([
-      ['Planilla del club'],
-      ['Nombre', 'Apellido', 'Club', 'Fecha de nacimiento', 'Sexo', 'Peso', 'Graduación', 'Modalidades'],
+      ['Planilla del dojo'],
+      ['Nombre', 'Apellido', 'Dojo', 'Fecha de nacimiento', 'Sexo', 'Peso', 'Graduación', 'Modalidades'],
       ['Valentina', 'Sosa', 'Shotokan', '20/05/2013', 'F', '42,5', 'Azul', 'Kata y Kumite'],
       ['Tomás', 'Gómez', 'Kenshin', '2011-09-02', 'Masculino', 'abc', '', 'kumite'],
       ['', '', '', '', '', '', '', ''],
@@ -67,7 +67,7 @@ describe('importación de Excel', () => {
     const file = { arrayBuffer: async () => buf } as unknown as File
     const filas = await leerExcel(file)
     expect(filas).toHaveLength(2)
-    expect(filas[0].datos).toMatchObject({ nombre: 'Valentina', fechaNac: '2013-05-20', peso: 42.5, modalidades: ['Kata', 'Kumite'] })
+    expect(filas[0].datos).toMatchObject({ nombre: 'Valentina', club: 'Shotokan', fechaNac: '2013-05-20', peso: 42.5, modalidades: ['Kata', 'Kumite'] })
     expect(filas[1].avisos).toContain('Peso inválido')
     expect(filas[1].datos.modalidades).toEqual(['Kumite'])
   })

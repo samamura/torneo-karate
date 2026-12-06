@@ -22,7 +22,7 @@ export function medallero(categorias: Categoria[], competidores: Competidor[]): 
   const m = new Map<string, FilaMedallero>()
   for (const cat of categorias) {
     for (const p of podioCategoria(cat)) {
-      const club = porId.get(p.competidorId)?.club || 'Sin club'
+      const club = porId.get(p.competidorId)?.club || 'Sin dojo'
       const f = m.get(club) ?? { club, oro: 0, plata: 0, bronce: 0 }
       if (p.puesto === 1) f.oro++
       else if (p.puesto === 2) f.plata++

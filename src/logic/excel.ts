@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Competidor, Modalidad } from '../types'
 
-export const COLUMNAS = ['Nombre', 'Apellido', 'Club', 'Fecha de nacimiento', 'Sexo', 'Peso', 'Graduación', 'Modalidades'] as const
+export const COLUMNAS = ['Nombre', 'Apellido', 'Dojo', 'Fecha de nacimiento', 'Sexo', 'Peso', 'Graduación', 'Modalidades'] as const
 
 export function descargarPlantilla() {
   const ws = XLSX.utils.aoa_to_sheet([
@@ -56,7 +56,7 @@ export async function leerExcel(archivo: File): Promise<FilaImportada[]> {
   const ix = {
     nombre: col('nombre'),
     apellido: col('apellido'),
-    club: col('club'),
+    club: col('dojo') >= 0 ? col('dojo') : col('club'), // se acepta también la columna «Club» de planillas viejas
     nac: col('fecha'),
     sexo: col('sexo'),
     peso: col('peso'),

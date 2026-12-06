@@ -478,7 +478,7 @@ function Competidores({ t, cats, comps }: { t: Torneo; cats: Categoria[]; comps:
     <div className="stack">
       <div className="grid2">
         <div className="card stack">
-          <span className="lbl">Importar planillas de los clubes</span>
+          <span className="lbl">Importar planillas de los dojos</span>
           <div className="row">
             <button className="btn btn-gold" onClick={() => ref.current?.click()}>
               Cargar Excel
@@ -489,7 +489,7 @@ function Competidores({ t, cats, comps }: { t: Torneo; cats: Categoria[]; comps:
             <input ref={ref} type="file" accept=".xlsx,.xls" hidden onChange={(e) => (importar(e.target.files?.[0]), (e.target.value = ''))} />
           </div>
           <div className="muted" style={{ fontSize: 12 }}>
-            Columnas: Nombre, Apellido, Club, Fecha de nacimiento, Sexo, Peso, Graduación, Modalidades («Kata, Kumite»).
+            Columnas: Nombre, Apellido, Dojo, Fecha de nacimiento, Sexo, Peso, Graduación, Modalidades («Kata, Kumite»).
           </div>
         </div>
         <div className="card">
@@ -561,7 +561,7 @@ function Competidores({ t, cats, comps }: { t: Torneo; cats: Categoria[]; comps:
         <div className="row">
           <input placeholder="Nombre" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} required />
           <input placeholder="Apellido" value={form.apellido} onChange={(e) => setForm({ ...form, apellido: e.target.value })} />
-          <input placeholder="Club" value={form.club} onChange={(e) => setForm({ ...form, club: e.target.value })} />
+          <input placeholder="Dojo" value={form.club} onChange={(e) => setForm({ ...form, club: e.target.value })} />
           <input type="date" title="Fecha de nacimiento" value={form.fechaNac} onChange={(e) => setForm({ ...form, fechaNac: e.target.value })} />
           <select value={form.sexo} onChange={(e) => setForm({ ...form, sexo: e.target.value })}>
             <option value="">Sexo</option>
@@ -591,7 +591,7 @@ function Competidores({ t, cats, comps }: { t: Torneo; cats: Categoria[]; comps:
           <thead>
             <tr>
               <th>Competidor</th>
-              <th>Club</th>
+              <th>Dojo</th>
               <th>Categorías</th>
               <th />
             </tr>
@@ -631,7 +631,7 @@ function EditarCompetidor({ c, t }: { c: Competidor; t: Torneo }) {
     )
   return (
     <span className="row" style={{ justifyContent: 'flex-end', gap: 4 }}>
-      <input style={{ width: 120 }} placeholder="Club" value={f.club} onChange={(e) => setF({ ...f, club: e.target.value })} />
+      <input style={{ width: 120 }} placeholder="Dojo" value={f.club} onChange={(e) => setF({ ...f, club: e.target.value })} />
       <input type="date" value={f.fechaNac} onChange={(e) => setF({ ...f, fechaNac: e.target.value })} />
       <select value={f.sexo} onChange={(e) => setF({ ...f, sexo: e.target.value })}>
         <option value="">Sexo</option>
@@ -680,7 +680,7 @@ function LlavesTatamis({ t, cats, comps, guardar }: { t: Torneo; cats: Categoria
     <div className="stack">
       <div className="card between">
         <div>
-          <div style={{ fontWeight: 700 }}>Separar competidores del mismo club</div>
+          <div style={{ fontWeight: 700 }}>Separar competidores del mismo dojo</div>
           <div className="muted" style={{ fontSize: 13 }}>En las primeras rondas de kumite, cuando sea posible.</div>
         </div>
         <button className={`btn${t.separarClub ? ' btn-sel' : ''}`} onClick={() => guardar({ separarClub: !t.separarClub })}>

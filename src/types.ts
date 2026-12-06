@@ -51,7 +51,7 @@ export interface Competidor {
   torneoId: string
   nombre: string
   apellido: string
-  club: string
+  club: string // dojo del competidor (en pantalla se muestra como «Dojo»)
   fechaNac?: string // YYYY-MM-DD
   sexo?: string
   peso?: number

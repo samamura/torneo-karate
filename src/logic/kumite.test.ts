@@ -30,7 +30,7 @@ describe('siembra', () => {
     expect(ordenSiembra(4)).toEqual([1, 4, 2, 3])
     expect(ordenSiembra(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6])
   })
-  it('separa competidores del mismo club en mitades distintas', () => {
+  it('separa competidores del mismo dojo en mitades distintas', () => {
     const c = [
       { id: 'a1', club: 'A' }, { id: 'a2', club: 'A' },
       { id: 'b1', club: 'B' }, { id: 'b2', club: 'B' },

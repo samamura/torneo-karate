@@ -160,13 +160,13 @@ export default function Panel() {
               </div>
             </div>
             <div className="card">
-              <span className="lbl">Medallero por club</span>
+              <span className="lbl">Medallero por dojo</span>
               {med.length === 0 ? (
                 <div className="muted" style={{ fontSize: 14 }}>Todavía no hay categorías terminadas.</div>
               ) : (
                 <table className="tbl">
                   <thead>
-                    <tr><th>Club</th><th style={{ textAlign: 'center' }}>Oro</th><th style={{ textAlign: 'center' }}>Plata</th><th style={{ textAlign: 'center' }}>Bronce</th></tr>
+                    <tr><th>Dojo</th><th style={{ textAlign: 'center' }}>Oro</th><th style={{ textAlign: 'center' }}>Plata</th><th style={{ textAlign: 'center' }}>Bronce</th></tr>
                   </thead>
                   <tbody>
                     {med.map((m) => (
@@ -317,7 +317,7 @@ function DetalleCategoria({ cat, torneo, nombre }: { cat: Categoria; torneo: Tor
 
 function exportarResultados(t: Torneo, cats: Categoria[], comps: Competidor[]) {
   const porId = new Map(comps.map((c) => [c.id, c]))
-  const res: (string | number)[][] = [['Categoría', 'Puesto', 'Competidor', 'Club', 'Detalle']]
+  const res: (string | number)[][] = [['Categoría', 'Puesto', 'Competidor', 'Dojo', 'Detalle']]
   for (const c of cats) {
     for (const p of podioCategoria(c)) {
       const comp = porId.get(p.competidorId)
@@ -325,7 +325,7 @@ function exportarResultados(t: Torneo, cats: Categoria[], comps: Competidor[]) {
       res.push([c.nombre, p.puesto, nombreCompleto(comp), comp?.club ?? '', r ? r.calc.final.toFixed(2) + (r.metodo !== 'Directo' ? ` (${r.metodo})` : '') : ''])
     }
   }
-  const kata: (string | number)[][] = [['Categoría', 'Puesto', 'Competidor', 'Club', 'Notas', 'Total', 'Método', 'Rondas extra']]
+  const kata: (string | number)[][] = [['Categoría', 'Puesto', 'Competidor', 'Dojo', 'Notas', 'Total', 'Método', 'Rondas extra']]
   for (const c of cats.filter((x) => x.kata)) {
     for (const { r, puesto } of puestos(c.kata!.resultados)) {
       const comp = porId.get(r.competidorId)
@@ -338,7 +338,7 @@ function exportarResultados(t: Torneo, cats: Categoria[], comps: Competidor[]) {
       kum.push([c.nombre, nombreRonda(c.llave!, m.ronda), nombreCompleto(porId.get(m.shiro!)), nombreCompleto(porId.get(m.aka!)), m.puntos.shiro, m.puntos.aka, nombreCompleto(porId.get(m.ganador!)), m.metodo ?? ''])
     }
   }
-  const med: (string | number)[][] = [['Club', 'Oro', 'Plata', 'Bronce'], ...medallero(cats, comps).map((m) => [m.club, m.oro, m.plata, m.bronce])]
+  const med: (string | number)[][] = [['Dojo', 'Oro', 'Plata', 'Bronce'], ...medallero(cats, comps).map((m) => [m.club, m.oro, m.plata, m.bronce])]
   exportarHojas(`${t.nombre.replace(/[^\w-]+/g, '_')}-resultados.xlsx`, [
     { nombre: 'Podios', filas: res },
     { nombre: 'Medallero', filas: med },

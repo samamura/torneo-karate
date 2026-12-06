@@ -42,8 +42,8 @@ function mezclar<T>(arr: T[], rnd: () => number): T[] {
 }
 
 /**
- * Ordena competidores como cabezas de serie. Con separación por club se alternan
- * los clubes (los más numerosos primero), y el orden de siembra estándar los
+ * Ordena competidores como cabezas de serie. Con separación por dojo se alternan
+ * los dojos (los más numerosos primero), y el orden de siembra estándar los
  * reparte en mitades y cuartos distintos.
  */
 export function sembrar(comp: { id: string; club: string }[], separarClub: boolean, rnd: () => number = Math.random): string[] {
