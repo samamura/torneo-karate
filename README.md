@@ -12,6 +12,8 @@ npm run preview    # sirve dist/ para probar la versión instalable
 npm test           # tests de reglas (kata, kumite, categorías, Excel)
 ```
 
+**Publicación:** el repositorio está conectado a Vercel; cada push a `main` publica una versión nueva y las notebooks con la app instalada se actualizan solas. `vercel.json` hace que las direcciones como `/t/.../mesa/1` funcionen al recargar.
+
 Desde el navegador (Chrome o Edge), con la versión de `npm run preview` o publicada, se puede **instalar como app** (ícono de instalar en la barra de direcciones). Una vez instalada abre sin internet.
 
 ## Flujo del torneo
